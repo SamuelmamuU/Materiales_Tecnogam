@@ -3,6 +3,7 @@ import {
   Get,
   Put,
   Post,
+  Delete,
   Param,
   Body,
   UseGuards,
@@ -192,6 +193,60 @@ export class AvancesEspecializadosController {
   ) {
     if (!req.user) throw new UnauthorizedException();
     return this.service.updateRow(projectId, modulo, rowId, updates, {
+      id: req.user.sub,
+      rol: req.user.rol as Rol,
+    });
+  }
+
+  @Delete(':modulo/clear')
+  @Roles('administrador')
+  @UseGuards(RolesGuard)
+  @ApiOperation({
+    summary:
+      'Eliminar todos los registros de la especialidad (Exclusivo Administrador)',
+    description:
+      'Permite al Administrador vaciar todos los registros técnicos cargados para la especialidad seleccionada.',
+  })
+  @ApiParam({ name: 'projectId', description: 'ID del proyecto' })
+  @ApiParam({
+    name: 'modulo',
+    description: 'instrumentacion | valvulas | motor',
+  })
+  async clearRows(
+    @Param('projectId') projectId: string,
+    @Param('modulo') modulo: string,
+    @Request() req: RequestWithUser,
+  ) {
+    if (!req.user) throw new UnauthorizedException();
+    return this.service.clearRows(projectId, modulo, {
+      id: req.user.sub,
+      rol: req.user.rol as Rol,
+    });
+  }
+
+  @Delete(':modulo/rows/:rowId')
+  @Roles('administrador')
+  @UseGuards(RolesGuard)
+  @ApiOperation({
+    summary:
+      'Eliminar un registro técnico específico de la tabla (Exclusivo Administrador)',
+    description:
+      'Permite al Administrador eliminar de forma permanente una fila técnica y sus avances en la especialidad seleccionada.',
+  })
+  @ApiParam({ name: 'projectId', description: 'ID del proyecto' })
+  @ApiParam({
+    name: 'modulo',
+    description: 'instrumentacion | valvulas | motor',
+  })
+  @ApiParam({ name: 'rowId', description: 'UUID de la fila a eliminar' })
+  async deleteRow(
+    @Param('projectId') projectId: string,
+    @Param('modulo') modulo: string,
+    @Param('rowId') rowId: string,
+    @Request() req: RequestWithUser,
+  ) {
+    if (!req.user) throw new UnauthorizedException();
+    return this.service.deleteRow(projectId, modulo, rowId, {
       id: req.user.sub,
       rol: req.user.rol as Rol,
     });

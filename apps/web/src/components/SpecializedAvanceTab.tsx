@@ -16,6 +16,7 @@ import {
   Upload,
   FileText,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 
 export type ModuloEspecializado = 'instrumentacion' | 'valvulas' | 'motor';
@@ -262,6 +263,12 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
   const [createForm, setCreateForm] = useState<Record<string, any>>({});
   const [creatingRow, setCreatingRow] = useState<boolean>(false);
+
+  const [showEditModal, setShowEditModal] = useState<boolean>(false);
+  const [editingRow, setEditingRow] = useState<any | null>(null);
+  const [editForm, setEditForm] = useState<Record<string, any>>({});
+  const [savingRow, setSavingRow] = useState<boolean>(false);
+  const [clearingTable, setClearingTable] = useState<boolean>(false);
 
   const [showCsvModal, setShowCsvModal] = useState<boolean>(false);
   const [csvContent, setCsvContent] = useState<string>('');
@@ -526,6 +533,118 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
     }
   };
 
+  // Abrir modal para modificar un registro existente
+  const handleOpenEditModal = (row: any) => {
+    setEditingRow(row);
+    setEditForm({ ...row });
+    setShowEditModal(true);
+  };
+
+  // Guardar cambios al modificar un registro individual
+  const handleSaveEditRow = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingRow) return;
+
+    try {
+      setSavingRow(true);
+      const res = await fetch(
+        `${apiUrl}/projects/${projectId}/avances-especializados/${modulo}/rows/${editingRow.id}`,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(editForm),
+        },
+      );
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || 'Error al actualizar el registro');
+      }
+
+      setShowEditModal(false);
+      setEditingRow(null);
+      setEditForm({});
+      await fetchRows();
+      onDataChanged?.();
+    } catch (err: any) {
+      alert(`Fallo al actualizar el registro: ${err.message}`);
+    } finally {
+      setSavingRow(false);
+    }
+  };
+
+  // Eliminar un registro técnico individual (Exclusivo Administrador)
+  const handleDeleteRow = async (rowId: string, label: string) => {
+    if (
+      !confirm(
+        `¿Está seguro de que desea eliminar permanentemente el registro "${label}"?\n\nEsta acción eliminará el registro de la tabla y no se puede deshacer.`,
+      )
+    ) {
+      return;
+    }
+
+    try {
+      const res = await fetch(
+        `${apiUrl}/projects/${projectId}/avances-especializados/${modulo}/rows/${rowId}`,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || 'Error al eliminar el registro');
+      }
+
+      await fetchRows();
+      onDataChanged?.();
+    } catch (err: any) {
+      alert(`No se pudo eliminar el registro: ${err.message}`);
+    }
+  };
+
+  // Vaciar todos los registros de la especialidad (Exclusivo Administrador)
+  const handleClearTable = async () => {
+    if (
+      !confirm(
+        `⚠️ ATENCIÓN: ¿Está seguro de que desea eliminar TODOS los registros (${rows.length}) de ${config.title}?\n\nEsta acción eliminará permanentemente todos los datos técnicos y avances cargados en este proyecto.`,
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setClearingTable(true);
+      const res = await fetch(
+        `${apiUrl}/projects/${projectId}/avances-especializados/${modulo}/clear`,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || 'Error al vaciar los registros');
+      }
+
+      await fetchRows();
+      onDataChanged?.();
+    } catch (err: any) {
+      alert(`Fallo al vaciar la tabla: ${err.message}`);
+    } finally {
+      setClearingTable(false);
+    }
+  };
+
   // Cargar datos de ejemplo (seed)
   const handleLoadSampleData = async () => {
     if (
@@ -662,6 +781,21 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
                 <Upload className="w-3.5 h-3.5" />
                 Importar CSV
               </button>
+              {rows.length > 0 && (
+                <button
+                  onClick={handleClearTable}
+                  disabled={clearingTable}
+                  className="flex items-center gap-1.5 h-8 px-3 bg-white border border-[#C23939] text-[#C23939] hover:bg-[#FDE8E8] rounded-lg text-xs font-bold transition-all shadow-2xs cursor-pointer disabled:opacity-50"
+                  title="Eliminar todos los registros cargados en esta especialidad"
+                >
+                  {clearingTable ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-3.5 h-3.5" />
+                  )}
+                  Vaciar Tabla
+                </button>
+              )}
             </>
           )}
 
@@ -845,6 +979,14 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
                 >
                   INFORMACIÓN QUE VA INTRODUCIENDO EL SUPERVISOR EN PLANTA
                 </th>
+                {isAdmin && !isCulminated && (
+                  <th
+                    rowSpan={2}
+                    className="bg-[#1C1C1A] text-white py-1.5 px-3 border-b border-l border-gray-600 sticky top-0 right-0 z-30 text-center w-24"
+                  >
+                    ACCIONES
+                  </th>
+                )}
               </tr>
 
               {/* Nivel 2: Títulos de columnas */}
@@ -886,8 +1028,8 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
                             col.isOrange ? 'bg-orange-50/20' : ''
                           }`}
                         >
-                          {/* MODO EDICIÓN EN CELDAS NARANJAS */}
-                          {isEditing && col.isOrange ? (
+                          {/* MODO EDICIÓN EN CELDAS (Naranjas para Supervisor, todas para Administrador) */}
+                          {isEditing && (col.isOrange || isAdmin) ? (
                             <div>
                               {col.type === 'check' ? (
                                 <button
@@ -950,7 +1092,7 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
                                     handleCellChange(row.id, col.key, e.target.value)
                                   }
                                   className="h-7 min-w-36 px-2 bg-white border border-[#C9C7BD] rounded text-xs font-medium"
-                                  placeholder="Escribir nota..."
+                                  placeholder={`Ingresar ${col.label}...`}
                                 />
                               )}
                             </div>
@@ -1020,6 +1162,43 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
                         </td>
                       );
                     })}
+
+                    {/* Celda de Acciones para Administrador */}
+                    {isAdmin && !isCulminated && (
+                      <td
+                        className={`py-2 px-3 whitespace-nowrap border-b border-l border-[#E3E1D9] sticky right-0 z-10 text-center ${
+                          isRowDirty
+                            ? 'bg-[#FFF8E7]'
+                            : rIdx % 2 === 0
+                            ? 'bg-white'
+                            : 'bg-[#FBFBFA]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditModal(row)}
+                            className="p-1.5 text-[#0C447C] hover:bg-[#E6F1FB] rounded-lg transition-colors cursor-pointer"
+                            title="Editar especificaciones y avance"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleDeleteRow(
+                                row.id,
+                                row.tag || row.part || (row.item ? `Ítem ${row.item}` : 'este registro'),
+                              )
+                            }
+                            className="p-1.5 text-[#C23939] hover:bg-[#FDE8E8] rounded-lg transition-colors cursor-pointer"
+                            title="Eliminar este registro permanentemente"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 );
               })}
@@ -1283,6 +1462,200 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
                 Confirmar e Importar
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 3: MODIFICAR REGISTRO TÉCNICO Y AVANCE (Exclusivo Administrador) */}
+      {showEditModal && editingRow && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-5">
+            <div className="flex justify-between items-center pb-3 border-b border-[#E3E1D9]">
+              <div>
+                <h3 className="text-sm font-bold text-[#1C1C1A]">
+                  Modificar Registro — {config.title}
+                </h3>
+                <p className="text-xs text-[#5F5E5A]">
+                  Edita especificaciones técnicas de ingeniería o avances reportados en planta para{' '}
+                  {editingRow.tag || editingRow.part || `Ítem ${editingRow.item}`}.
+                </p>
+              </div>
+              <button
+                onClick={() => {
+                  setShowEditModal(false);
+                  setEditingRow(null);
+                }}
+                className="p-1 text-gray-400 hover:text-gray-600 rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditRow} className="space-y-5">
+              {/* SECCIÓN 1: ESPECIFICACIONES TÉCNICAS (ADMIN) */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 pb-1 border-b border-gray-200">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#1C1C1A]"></span>
+                  <h4 className="text-xs font-bold text-[#1C1C1A] uppercase tracking-wider">
+                    Especificaciones Técnicas (Ingeniería)
+                  </h4>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
+                  {adminColumns.map((col) => (
+                    <div
+                      key={col.key}
+                      className={
+                        col.key === 'servicioSuple' ||
+                        col.key === 'description' ||
+                        col.key === 'servicioCumple'
+                          ? 'sm:col-span-2 md:col-span-3'
+                          : ''
+                      }
+                    >
+                      <label className="block text-[11px] font-semibold text-[#1C1C1A] mb-1">
+                        {col.label} {col.required && <span className="text-red-500">*</span>}
+                      </label>
+                      {col.type === 'number' ? (
+                        <input
+                          type="number"
+                          value={editForm[col.key] ?? ''}
+                          onChange={(e) =>
+                            setEditForm({ ...editForm, [col.key]: e.target.value })
+                          }
+                          className="w-full h-8 px-2.5 bg-white border border-[#C9C7BD] rounded-lg font-medium text-xs focus:outline-hidden focus:border-[#1C1C1A]"
+                          placeholder="0"
+                        />
+                      ) : (
+                        <input
+                          type="text"
+                          value={editForm[col.key] ?? ''}
+                          onChange={(e) =>
+                            setEditForm({ ...editForm, [col.key]: e.target.value })
+                          }
+                          className="w-full h-8 px-2.5 bg-white border border-[#C9C7BD] rounded-lg font-medium text-xs focus:outline-hidden focus:border-[#1C1C1A]"
+                          placeholder={`Ingresar ${col.label}...`}
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* SECCIÓN 2: AVANCES REPORTADOS EN PLANTA (SUPERVISOR / ADMIN) */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 pb-1 border-b border-orange-200">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#C55A11]"></span>
+                  <h4 className="text-xs font-bold text-[#C55A11] uppercase tracking-wider">
+                    Avance de Instalación y Pruebas en Planta
+                  </h4>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
+                  {config.columns
+                    .filter((c) => c.isOrange)
+                    .map((col) => {
+                      const val = editForm[col.key];
+                      return (
+                        <div
+                          key={col.key}
+                          className={col.key === 'notas' ? 'sm:col-span-2 md:col-span-3' : ''}
+                        >
+                          <label className="block text-[11px] font-semibold text-[#1C1C1A] mb-1">
+                            {col.label}
+                          </label>
+                          {col.type === 'check' ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditForm({
+                                  ...editForm,
+                                  [col.key]: isCheckedValue(val) ? '0' : '1',
+                                })
+                              }
+                              className={`w-full flex items-center justify-center gap-2 h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                                isCheckedValue(val)
+                                  ? 'bg-[#EAF3DE] text-[#27500A] border-[#C0DD9D]'
+                                  : 'bg-gray-100 text-gray-500 hover:bg-gray-200 border-gray-300'
+                              }`}
+                            >
+                              {isCheckedValue(val) ? (
+                                <>
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  Listo (1)
+                                </>
+                              ) : (
+                                <>
+                                  <Circle className="w-3.5 h-3.5" />
+                                  Pendiente (0)
+                                </>
+                              )}
+                            </button>
+                          ) : col.type === 'options' ? (
+                            <select
+                              value={val ?? col.options?.[0] ?? 'Pendiente'}
+                              onChange={(e) =>
+                                setEditForm({ ...editForm, [col.key]: e.target.value })
+                              }
+                              className="w-full h-8 px-2 bg-white border border-[#C9C7BD] rounded-lg text-xs font-medium cursor-pointer"
+                            >
+                              {col.options?.map((opt) => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                            </select>
+                          ) : col.type === 'number' ? (
+                            <input
+                              type="number"
+                              step="any"
+                              value={val ?? ''}
+                              onChange={(e) =>
+                                setEditForm({ ...editForm, [col.key]: e.target.value })
+                              }
+                              className="w-full h-8 px-2.5 bg-white border border-[#C9C7BD] rounded-lg font-medium text-xs focus:outline-hidden focus:border-[#1C1C1A]"
+                              placeholder="0.0"
+                            />
+                          ) : (
+                            <input
+                              type="text"
+                              value={val ?? ''}
+                              onChange={(e) =>
+                                setEditForm({ ...editForm, [col.key]: e.target.value })
+                              }
+                              className="w-full h-8 px-2.5 bg-white border border-[#C9C7BD] rounded-lg font-medium text-xs focus:outline-hidden focus:border-[#1C1C1A]"
+                              placeholder="Escribir notas u observaciones..."
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-[#E3E1D9] flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEditModal(false);
+                    setEditingRow(null);
+                  }}
+                  className="px-3.5 py-2 border border-[#C9C7BD] text-[#5F5E5A] hover:bg-[#F7F7F5] rounded-xl text-xs font-semibold cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingRow}
+                  className="flex items-center gap-1.5 px-4 py-2 bg-[#1C1C1A] hover:bg-black text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
+                >
+                  {savingRow ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5" />
+                  )}
+                  Guardar Cambios
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

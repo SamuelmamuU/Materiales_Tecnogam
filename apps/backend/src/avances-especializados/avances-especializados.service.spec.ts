@@ -56,9 +56,12 @@ describe('AvancesEspecializadosService', () => {
           ...data,
         })),
         count: jest.fn().mockResolvedValue(1),
+        delete: jest.fn().mockResolvedValue({ id: 'row-1' }),
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       } as any,
       avanceCeldaAuditoria: {
         createMany: jest.fn().mockResolvedValue({ count: 1 }),
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       } as any,
     };
 
@@ -164,5 +167,81 @@ describe('AvancesEspecializadosService', () => {
     expect(headers).toContain('Phases');
     expect(headers).toContain('Ubicacion');
     expect(headers).toContain('Tamano Cable');
+  });
+
+  describe('Operaciones CRUD para Administrador (Eliminar y Modificar registros)', () => {
+    it('debe PERMITIR al administrador modificar columnas negras (especificación técnica)', async () => {
+      const res = await service.updateRow(
+        'proj-1',
+        'instrumentacion',
+        'row-1',
+        { tag: 'TAG_CORREGIDO', item: 5 },
+        { id: 'admin-1', rol: Rol.administrador },
+      );
+
+      expect(prisma.avanceInstrumentacion!.update).toHaveBeenCalled();
+      expect(res.tag).toBe('TAG_CORREGIDO');
+    });
+
+    it('debe PERMITIR al administrador eliminar un registro específico y sus auditorías', async () => {
+      const res = await service.deleteRow(
+        'proj-1',
+        'instrumentacion',
+        'row-1',
+        { id: 'admin-1', rol: Rol.administrador },
+      );
+
+      expect(res.success).toBe(true);
+      expect(res.deletedId).toBe('row-1');
+      expect(prisma.avanceCeldaAuditoria!.deleteMany).toHaveBeenCalledWith({
+        where: { modulo: 'instrumentacion', filaId: 'row-1' },
+      });
+      expect(prisma.avanceInstrumentacion!.delete).toHaveBeenCalledWith({
+        where: { id: 'row-1' },
+      });
+    });
+
+    it('debe RECHAZAR con 403 Forbidden si un supervisor intenta eliminar un registro', async () => {
+      await expect(
+        service.deleteRow('proj-1', 'instrumentacion', 'row-1', {
+          id: 'sup-1',
+          rol: Rol.supervisor,
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('debe lanzar NotFoundException si se intenta eliminar una fila inexistente', async () => {
+      (prisma.avanceInstrumentacion!.findUnique as jest.Mock).mockResolvedValueOnce(null);
+
+      await expect(
+        service.deleteRow('proj-1', 'instrumentacion', 'row-inexistente', {
+          id: 'admin-1',
+          rol: Rol.administrador,
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('debe PERMITIR al administrador vaciar todos los registros de una especialidad', async () => {
+      const res = await service.clearRows('proj-1', 'instrumentacion', {
+        id: 'admin-1',
+        rol: Rol.administrador,
+      });
+
+      expect(res.success).toBe(true);
+      expect(res.deletedCount).toBe(1);
+      expect(prisma.avanceInstrumentacion!.deleteMany).toHaveBeenCalledWith({
+        where: { proyectoId: 'proj-1' },
+      });
+      expect(prisma.avanceCeldaAuditoria!.deleteMany).toHaveBeenCalled();
+    });
+
+    it('debe RECHAZAR con 403 Forbidden si un supervisor intenta vaciar la tabla', async () => {
+      await expect(
+        service.clearRows('proj-1', 'instrumentacion', {
+          id: 'sup-1',
+          rol: Rol.supervisor,
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
   });
 });

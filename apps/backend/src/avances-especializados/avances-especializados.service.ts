@@ -630,13 +630,16 @@ export class AvancesEspecializadosService {
         continue;
 
       let val = rawVal;
-      // Convertir a número si la columna es numérica (ej: cantidadCable)
+      // Convertir a número si la columna es numérica (ej: cantidadCable, item)
       if (
         (colKey === 'cantidadCable' || colKey === 'cableNeumInstal') &&
         val !== null &&
         val !== undefined
       ) {
         val = parseFloat(val) || 0;
+      }
+      if (colKey === 'item' && val !== null && val !== undefined) {
+        val = parseInt(val, 10) || 0;
       }
 
       sanitizedData[colKey] = val;
@@ -722,6 +725,157 @@ export class AvancesEspecializadosService {
       results.push(updated);
     }
     return { success: true, updatedCount: results.length };
+  }
+
+  /**
+   * Elimina un registro técnico específico de la especialidad.
+   * Exclusivo para Administrador.
+   */
+  async deleteRow(
+    projectId: string,
+    modulo: string,
+    rowId: string,
+    user: { id: string; rol: Rol },
+  ) {
+    if (user.rol !== Rol.administrador) {
+      throw new ForbiddenException(
+        'Solo el administrador tiene autorización para eliminar registros técnicos.',
+      );
+    }
+
+    const validModulo = this.normalizeModulo(modulo);
+
+    // Validar culminación del proyecto
+    const project = await this.prisma.proyecto.findUnique({
+      where: { id: projectId },
+      select: { fechaCulminacion: true },
+    });
+    if (!project) throw new NotFoundException('Proyecto no encontrado');
+    if (project.fechaCulminacion) {
+      throw new BadRequestException(
+        'El proyecto ha sido culminado y se encuentra en modo solo lectura.',
+      );
+    }
+
+    // Verificar existencia de la fila
+    let existingRow: any = null;
+    if (validModulo === 'instrumentacion') {
+      existingRow = await this.prisma.avanceInstrumentacion.findUnique({
+        where: { id: rowId },
+      });
+    } else if (validModulo === 'valvulas') {
+      existingRow = await this.prisma.avanceValvula.findUnique({
+        where: { id: rowId },
+      });
+    } else if (validModulo === 'motor') {
+      existingRow = await this.prisma.avanceMotor.findUnique({
+        where: { id: rowId },
+      });
+    }
+
+    if (!existingRow || existingRow.proyectoId !== projectId) {
+      throw new NotFoundException(
+        'Fila de avance no encontrada en este proyecto',
+      );
+    }
+
+    // Eliminar auditoría asociada
+    await this.prisma.avanceCeldaAuditoria.deleteMany({
+      where: { modulo: validModulo, filaId: rowId },
+    });
+
+    // Eliminar la fila
+    if (validModulo === 'instrumentacion') {
+      await this.prisma.avanceInstrumentacion.delete({ where: { id: rowId } });
+    } else if (validModulo === 'valvulas') {
+      await this.prisma.avanceValvula.delete({ where: { id: rowId } });
+    } else if (validModulo === 'motor') {
+      await this.prisma.avanceMotor.delete({ where: { id: rowId } });
+    }
+
+    return {
+      success: true,
+      message: 'Registro técnico eliminado exitosamente',
+      deletedId: rowId,
+      modulo: validModulo,
+    };
+  }
+
+  /**
+   * Elimina todos los registros técnicos de la especialidad en el proyecto.
+   * Exclusivo para Administrador.
+   */
+  async clearRows(
+    projectId: string,
+    modulo: string,
+    user: { id: string; rol: Rol },
+  ) {
+    if (user.rol !== Rol.administrador) {
+      throw new ForbiddenException(
+        'Solo el administrador tiene autorización para vaciar la tabla técnica.',
+      );
+    }
+
+    const validModulo = this.normalizeModulo(modulo);
+
+    const project = await this.prisma.proyecto.findUnique({
+      where: { id: projectId },
+      select: { fechaCulminacion: true },
+    });
+    if (!project) throw new NotFoundException('Proyecto no encontrado');
+    if (project.fechaCulminacion) {
+      throw new BadRequestException(
+        'El proyecto ha sido culminado y se encuentra en modo solo lectura.',
+      );
+    }
+
+    let ids: string[] = [];
+    let deletedCount = 0;
+
+    if (validModulo === 'instrumentacion') {
+      const rows = await this.prisma.avanceInstrumentacion.findMany({
+        where: { proyectoId: projectId },
+        select: { id: true },
+      });
+      ids = rows.map((r) => r.id);
+      const res = await this.prisma.avanceInstrumentacion.deleteMany({
+        where: { proyectoId: projectId },
+      });
+      deletedCount = res.count;
+    } else if (validModulo === 'valvulas') {
+      const rows = await this.prisma.avanceValvula.findMany({
+        where: { proyectoId: projectId },
+        select: { id: true },
+      });
+      ids = rows.map((r) => r.id);
+      const res = await this.prisma.avanceValvula.deleteMany({
+        where: { proyectoId: projectId },
+      });
+      deletedCount = res.count;
+    } else if (validModulo === 'motor') {
+      const rows = await this.prisma.avanceMotor.findMany({
+        where: { proyectoId: projectId },
+        select: { id: true },
+      });
+      ids = rows.map((r) => r.id);
+      const res = await this.prisma.avanceMotor.deleteMany({
+        where: { proyectoId: projectId },
+      });
+      deletedCount = res.count;
+    }
+
+    if (ids.length > 0) {
+      await this.prisma.avanceCeldaAuditoria.deleteMany({
+        where: { modulo: validModulo, filaId: { in: ids } },
+      });
+    }
+
+    return {
+      success: true,
+      message: 'Todos los registros de la especialidad han sido eliminados',
+      deletedCount,
+      modulo: validModulo,
+    };
   }
 
   /**
