@@ -39,14 +39,15 @@ export class AvancesEspecializadosController {
   @Get(':modulo')
   @ApiOperation({
     summary:
-      'Consultar filas de avance especializado (Instrumentación, Válvulas, Motor)',
+      'Consultar filas de avance especializado (Instrumentación, Válvulas, Motor, Trayectorias, Luminarias)',
     description:
       'Retorna filas de la especialidad. Si el usuario es Administrador, incluye celdasAudit con autor y timestamp por celda. Si es Supervisor o Trabajador, la auditoría se remueve por completo.',
   })
   @ApiParam({ name: 'projectId', description: 'ID del proyecto' })
   @ApiParam({
     name: 'modulo',
-    description: 'Especialidad: instrumentacion | valvulas | motor',
+    description:
+      'Especialidad: instrumentacion | valvulas | motor | trayectorias | luminarias',
   })
   async getRows(
     @Param('projectId') projectId: string,
@@ -72,7 +73,8 @@ export class AvancesEspecializadosController {
   @ApiParam({ name: 'projectId', description: 'ID del proyecto' })
   @ApiParam({
     name: 'modulo',
-    description: 'instrumentacion | valvulas | motor',
+    description:
+      'instrumentacion | valvulas | motor | trayectorias | luminarias',
   })
   async createRow(
     @Param('projectId') projectId: string,
@@ -99,7 +101,8 @@ export class AvancesEspecializadosController {
   @ApiParam({ name: 'projectId', description: 'ID del proyecto' })
   @ApiParam({
     name: 'modulo',
-    description: 'instrumentacion | valvulas | motor',
+    description:
+      'instrumentacion | valvulas | motor | trayectorias | luminarias',
   })
   @ApiBody({
     schema: {
@@ -132,7 +135,8 @@ export class AvancesEspecializadosController {
   @ApiParam({ name: 'projectId', description: 'ID del proyecto' })
   @ApiParam({
     name: 'modulo',
-    description: 'instrumentacion | valvulas | motor',
+    description:
+      'instrumentacion | valvulas | motor | trayectorias | luminarias',
   })
   downloadTemplateCsv(
     @Param('modulo') modulo: string,
@@ -158,7 +162,8 @@ export class AvancesEspecializadosController {
   @ApiParam({ name: 'projectId', description: 'ID del proyecto' })
   @ApiParam({
     name: 'modulo',
-    description: 'instrumentacion | valvulas | motor',
+    description:
+      'instrumentacion | valvulas | motor | trayectorias | luminarias',
   })
   async loadSample(
     @Param('projectId') projectId: string,
@@ -181,7 +186,8 @@ export class AvancesEspecializadosController {
   @ApiParam({ name: 'projectId', description: 'ID del proyecto' })
   @ApiParam({
     name: 'modulo',
-    description: 'instrumentacion | valvulas | motor',
+    description:
+      'instrumentacion | valvulas | motor | trayectorias | luminarias',
   })
   @ApiParam({ name: 'rowId', description: 'UUID de la fila' })
   async updateRow(
@@ -210,7 +216,8 @@ export class AvancesEspecializadosController {
   @ApiParam({ name: 'projectId', description: 'ID del proyecto' })
   @ApiParam({
     name: 'modulo',
-    description: 'instrumentacion | valvulas | motor',
+    description:
+      'instrumentacion | valvulas | motor | trayectorias | luminarias',
   })
   async clearRows(
     @Param('projectId') projectId: string,
@@ -236,7 +243,8 @@ export class AvancesEspecializadosController {
   @ApiParam({ name: 'projectId', description: 'ID del proyecto' })
   @ApiParam({
     name: 'modulo',
-    description: 'instrumentacion | valvulas | motor',
+    description:
+      'instrumentacion | valvulas | motor | trayectorias | luminarias',
   })
   @ApiParam({ name: 'rowId', description: 'UUID de la fila a eliminar' })
   async deleteRow(
@@ -260,7 +268,8 @@ export class AvancesEspecializadosController {
   @ApiParam({ name: 'projectId', description: 'ID del proyecto' })
   @ApiParam({
     name: 'modulo',
-    description: 'instrumentacion | valvulas | motor',
+    description:
+      'instrumentacion | valvulas | motor | trayectorias | luminarias',
   })
   async batchUpdate(
     @Param('projectId') projectId: string,
@@ -285,7 +294,8 @@ export class AvancesEspecializadosController {
   @ApiParam({ name: 'projectId', description: 'ID del proyecto' })
   @ApiParam({
     name: 'modulo',
-    description: 'instrumentacion | valvulas | motor',
+    description:
+      'instrumentacion | valvulas | motor | trayectorias | luminarias',
   })
   async exportExcel(
     @Param('projectId') projectId: string,

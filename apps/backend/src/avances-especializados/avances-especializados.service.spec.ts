@@ -59,6 +59,90 @@ describe('AvancesEspecializadosService', () => {
         delete: jest.fn().mockResolvedValue({ id: 'row-1' }),
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       } as any,
+      avanceTrayectoria: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'tray-1',
+            proyectoId: 'proj-1',
+            item: 1,
+            trayectoria: 'TR-01 Subestación',
+            longitud: '45 m',
+            noCircuitos: '4',
+            soporteria: '0',
+            canalizacion: '0',
+            cableado: '0',
+            encinchado: '0',
+            llegadaCampo: '0',
+            etiquetadoCampo: '0',
+            conexionCampo: '0',
+            llegadaTab: '0',
+            etiquetadoTab: '0',
+            conexionTab: '0',
+            celdasAudit: {},
+          },
+        ]),
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'tray-1',
+          proyectoId: 'proj-1',
+          item: 1,
+          trayectoria: 'TR-01 Subestación',
+          soporteria: '0',
+          celdasAudit: {},
+        }),
+        create: jest.fn().mockImplementation(({ data }) => ({
+          id: 'tray-new',
+          ...data,
+        })),
+        createMany: jest.fn().mockResolvedValue({ count: 2 }),
+        update: jest.fn().mockImplementation(({ data }) => ({
+          id: 'tray-1',
+          proyectoId: 'proj-1',
+          ...data,
+        })),
+        count: jest.fn().mockResolvedValue(1),
+        delete: jest.fn().mockResolvedValue({ id: 'tray-1' }),
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      } as any,
+      avanceLuminaria: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'lum-1',
+            proyectoId: 'proj-1',
+            item: 1,
+            tagInterno: 'LUM-001',
+            ubicacion: 'Nivel 1',
+            soporteria: 'Pendiente',
+            soporteriaCliente: 'Pendiente',
+            preparacionMontaje: 'Pendiente',
+            montaje: '0',
+            conexion: '0',
+            prueba: '0',
+            celdasAudit: {},
+          },
+        ]),
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'lum-1',
+          proyectoId: 'proj-1',
+          item: 1,
+          tagInterno: 'LUM-001',
+          soporteria: 'Pendiente',
+          montaje: '0',
+          celdasAudit: {},
+        }),
+        create: jest.fn().mockImplementation(({ data }) => ({
+          id: 'lum-new',
+          ...data,
+        })),
+        createMany: jest.fn().mockResolvedValue({ count: 2 }),
+        update: jest.fn().mockImplementation(({ data }) => ({
+          id: 'lum-1',
+          proyectoId: 'proj-1',
+          ...data,
+        })),
+        count: jest.fn().mockResolvedValue(1),
+        delete: jest.fn().mockResolvedValue({ id: 'lum-1' }),
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      } as any,
       avanceCeldaAuditoria: {
         createMany: jest.fn().mockResolvedValue({ count: 1 }),
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -241,6 +325,121 @@ describe('AvancesEspecializadosService', () => {
           id: 'sup-1',
           rol: Rol.supervisor,
         }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('Nuevos Módulos: Trayectorias y Luminarias, Contactos y Apagadores', () => {
+    it('debe definir correctamente las columnas mutables (naranjas) para trayectorias y luminarias', () => {
+      expect(ORANGE_COLUMNS.trayectorias).toEqual([
+        'soporteria',
+        'canalizacion',
+        'cableado',
+        'encinchado',
+        'llegadaCampo',
+        'etiquetadoCampo',
+        'conexionCampo',
+        'llegadaTab',
+        'etiquetadoTab',
+        'conexionTab',
+        'notas',
+      ]);
+      expect(ORANGE_COLUMNS.luminarias).toEqual([
+        'soporteria',
+        'soporteriaCliente',
+        'preparacionMontaje',
+        'montaje',
+        'conexion',
+        'prueba',
+        'notas',
+      ]);
+    });
+
+    it('debe generar plantilla CSV correcta para trayectorias y luminarias', () => {
+      const trayCsv = service.generateCsvTemplate('trayectorias');
+      expect(trayCsv.filename).toBe('Plantilla_Trayectorias.csv');
+      expect(trayCsv.content.split('\n')[0].split(',')).toEqual([
+        'Item',
+        'Trayectoria',
+        'Longitud',
+        'No. Circuitos',
+      ]);
+
+      const lumCsv = service.generateCsvTemplate('luminarias');
+      expect(lumCsv.filename).toBe('Plantilla_Luminarias.csv');
+      expect(lumCsv.content.split('\n')[0].split(',')).toEqual([
+        'Item',
+        'Tag Interno',
+        'Ubicacion',
+      ]);
+    });
+
+    it('debe PERMITIR al administrador crear, importar CSV y vaciar en trayectorias y luminarias', async () => {
+      const createdTray = await service.createRow(
+        'proj-1',
+        'trayectorias',
+        { trayectoria: 'TR-10', longitud: '25m', noCircuitos: '3' },
+        { id: 'admin-1', rol: Rol.administrador },
+      );
+      expect(createdTray.trayectoria).toBe('TR-10');
+
+      const importedLum = await service.importFromCsv(
+        'proj-1',
+        'luminarias',
+        'Item,Tag Interno,Ubicacion\n1,LUM-10,Bodega\n2,APG-20,Acceso',
+        { id: 'admin-1', rol: Rol.administrador },
+      );
+      expect(importedLum.success).toBe(true);
+      expect(importedLum.count).toBe(2);
+
+      const clearedTray = await service.clearRows('proj-1', 'trayectorias', {
+        id: 'admin-1',
+        rol: Rol.administrador,
+      });
+      expect(clearedTray.deletedCount).toBe(1);
+    });
+
+    it('debe PERMITIR al supervisor editar columnas naranjas en luminarias y RECHAZAR columnas negras', async () => {
+      const ok = await service.updateRow(
+        'proj-1',
+        'luminarias',
+        'lum-1',
+        { soporteria: 'Listo', montaje: '1' },
+        { id: 'sup-1', rol: Rol.supervisor },
+      );
+      expect(prisma.avanceLuminaria!.update).toHaveBeenCalled();
+      expect(ok.celdasAudit).toBeUndefined();
+
+      await expect(
+        service.updateRow(
+          'proj-1',
+          'luminarias',
+          'lum-1',
+          { tagInterno: 'HACKEADO' },
+          { id: 'sup-1', rol: Rol.supervisor },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('debe PERMITIR al supervisor editar columnas naranjas en trayectorias y RECHAZAR columnas negras', async () => {
+      const ok = await service.updateRow(
+        'proj-1',
+        'trayectorias',
+        'tray-1',
+        { soporteria: '1', conexionTab: '1' },
+        { id: 'sup-1', rol: Rol.supervisor },
+      );
+      expect(prisma.avanceTrayectoria!.update).toHaveBeenCalled();
+      expect(ok.celdasAudit).toBeUndefined();
+
+      await expect(
+        service.updateRow(
+          'proj-1',
+          'trayectorias',
+          'tray-1',
+          { longitud: '999m' },
+          { id: 'sup-1', rol: Rol.supervisor },
+        ),
       ).rejects.toThrow(ForbiddenException);
     });
   });

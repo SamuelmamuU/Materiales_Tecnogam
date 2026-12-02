@@ -243,4 +243,19 @@
 
 ---
 
-**Duración total estimada:** 28 a 35 semanas (incluyendo Fases 11 y 12). Ajustable según tamaño del equipo y despliegues a producción.
+## Fase 13 — Habilitación Móvil de Avances Especializados, Rediseño UX de Campo y Nuevos Módulos (Trayectorias y Luminarias)
+
+**Fecha de Planificación y Realización:** 2 de Diciembre de 2026  
+**Objetivo:** Corregir la carga y guardado de Avances Especializados en la aplicación móvil Flutter, rediseñar su interfaz para operación cómoda y ergonómica en campo (toggles grandes en 2 columnas, selectores tri-estado de un toque, filtros de estado y hoja modal para captura de metros/notas), e incorporar las nuevas tablas especializadas de **Trayectorias** y **Luminarias, Contactos y Apagadores** en base de datos, Backend, Web y Móvil.
+
+| # | Tarea | Detalle | Fecha | Estado | Criterio de Aceptación |
+|---|---|---|---|---|---|
+| 13.1 | **Modelado Prisma de Trayectorias y Luminarias** | Agregar modelos `AvanceTrayectoria` (10 etapas de ruta/cableado/campo/tablero + notas) y `AvanceLuminaria` (3 etapas tri-estado `Pendiente/Listo/No Aplica` + montaje/conexión/prueba + notas) vinculados en cascada a `Proyecto`. | 02/12/2026 | ✅ Completado | Esquema sincronizado en Neon PostgreSQL mediante `prisma db push`. |
+| 13.2 | **Extensión CRUD, CSV, Excel y KPIs Backend** | Habilitar endpoints `/avances-especializados/trayectorias` y `/luminarias` (CRUD admin, importación y plantilla CSV, exportación Excel con auditoría admin y sembrado de ejemplo). Integrar métricas en `/dashboard`. | 02/12/2026 | ✅ Completado | Supervisores actualizan solo columnas naranjas; Admin conserva CRUD completo y métricas se reflejan en Dashboard. |
+| 13.3 | **Integración Web (Sub-pestañas, KPIs y Checklist)** | Incorporar sub-pestañas *Trayectorias* y *Luminarias, Contactos y Apagadores* en `SpecializedAvanceTab.tsx` y `App.tsx`, con tarjetas de KPI y tarjetas de checklist de pre-arranque. | 02/12/2026 | ✅ Completado | Web compila limpio sin errores y soporta captura en línea, modal e importación/exportación. |
+| 13.4 | **Corrección Crítica y Rediseño Móvil de Campo** | Corregir parseo `{ modulo, rows }` en `SpecializedAvanceService`, añadir captura de metros de cable y notas vía modal *BottomSheet*, selector horizontal de 5 módulos, filtros (`Todos`/`Pendientes`/`Completos`) y manejo de errores con reintento. | 02/12/2026 | ✅ Completado | Supervisores visualizan y reportan los 5 módulos desde Android cómodamente y sin pérdida de datos. |
+| 13.5 | **Ampliación de Pruebas Unitarias** | Agregar pruebas unitarias en Jest (backend) y `flutter_test` (móvil) para parseo de respuesta, columnas y reglas RBAC de Trayectorias y Luminarias. | 02/12/2026 | ✅ Completado | Suites Jest y `flutter test` pasan al 100%. |
+
+---
+
+**Duración total estimada:** 32 a 38 semanas (incluyendo Fases 11 a 13). Ajustable según tamaño del equipo y despliegues a producción.

@@ -218,52 +218,81 @@ export class ProjectsService {
       (i) => i.estatus === 'resuelto',
     ).length;
 
-    const [rowsInstru, rowsValv, rowsMotor] = await Promise.all([
-      this.prisma.avanceInstrumentacion.findMany({
-        where: { proyectoId: projectId },
-        select: {
-          instaladoPlanta: true,
-          cableado: true,
-          peinadoCinchado: true,
-          conexionPlanta: true,
-          conexionTablero: true,
-          pruebas: true,
-        },
-      }),
-      this.prisma.avanceValvula.findMany({
-        where: { proyectoId: projectId },
-        select: {
-          cableadoNeum: true,
-          peinadoNeum: true,
-          conectorRapido: true,
-          conexionPlantaNeum: true,
-          conexionManifold: true,
-          pruebasNeum: true,
-          cableadoCtrl: true,
-          peinadoCtrl: true,
-          sensorPosicion: true,
-          conexionPlantaCtrl: true,
-          conexionTableroCtrl: true,
-          comisionamiento: true,
-        },
-      }),
-      this.prisma.avanceMotor.findMany({
-        where: { proyectoId: projectId },
-        select: {
-          cableado: true,
-          peinadoCinchado: true,
-          pruebasAislMotor: true,
-          pruebasAislCirc: true,
-          conexionMotor: true,
-          conexionCcm: true,
-          motorSoloRun: true,
-        },
-      }),
-    ]);
+    const [rowsInstru, rowsValv, rowsMotor, rowsTrayec, rowsLumin] =
+      await Promise.all([
+        this.prisma.avanceInstrumentacion.findMany({
+          where: { proyectoId: projectId },
+          select: {
+            instaladoPlanta: true,
+            cableado: true,
+            peinadoCinchado: true,
+            conexionPlanta: true,
+            conexionTablero: true,
+            pruebas: true,
+          },
+        }),
+        this.prisma.avanceValvula.findMany({
+          where: { proyectoId: projectId },
+          select: {
+            cableadoNeum: true,
+            peinadoNeum: true,
+            conectorRapido: true,
+            conexionPlantaNeum: true,
+            conexionManifold: true,
+            pruebasNeum: true,
+            cableadoCtrl: true,
+            peinadoCtrl: true,
+            sensorPosicion: true,
+            conexionPlantaCtrl: true,
+            conexionTableroCtrl: true,
+            comisionamiento: true,
+          },
+        }),
+        this.prisma.avanceMotor.findMany({
+          where: { proyectoId: projectId },
+          select: {
+            cableado: true,
+            peinadoCinchado: true,
+            pruebasAislMotor: true,
+            pruebasAislCirc: true,
+            conexionMotor: true,
+            conexionCcm: true,
+            motorSoloRun: true,
+          },
+        }),
+        this.prisma.avanceTrayectoria.findMany({
+          where: { proyectoId: projectId },
+          select: {
+            soporteria: true,
+            canalizacion: true,
+            cableado: true,
+            encinchado: true,
+            llegadaCampo: true,
+            etiquetadoCampo: true,
+            conexionCampo: true,
+            llegadaTab: true,
+            etiquetadoTab: true,
+            conexionTab: true,
+          },
+        }),
+        this.prisma.avanceLuminaria.findMany({
+          where: { proyectoId: projectId },
+          select: {
+            soporteria: true,
+            soporteriaCliente: true,
+            preparacionMontaje: true,
+            montaje: true,
+            conexion: true,
+            prueba: true,
+          },
+        }),
+      ]);
 
     const countInstru = rowsInstru.length;
     const countValv = rowsValv.length;
     const countMotor = rowsMotor.length;
+    const countTrayec = rowsTrayec.length;
+    const countLumin = rowsLumin.length;
 
     const isDone = (v: any) =>
       v === '1' ||
@@ -272,7 +301,9 @@ export class ProjectsService {
       v === 'Listo' ||
       v === 'CONECTADO' ||
       v === 'No Aplica' ||
-      v === 'NO APLICA';
+      v === 'NO APLICA' ||
+      v === 'NA' ||
+      v === 'N/A';
 
     // KPI Instrumentación
     let tareasInstruCompletadas = 0;
@@ -341,6 +372,50 @@ export class ProjectsService {
         ? (tareasMotorCompletadas / totalTareasMotor) * 100
         : 0;
 
+    // KPI Trayectorias (10 etapas)
+    let tareasTrayecCompletadas = 0;
+    let trayecCompletadas = 0;
+    for (const r of rowsTrayec) {
+      let rTasks = 0;
+      if (isDone(r.soporteria)) rTasks++;
+      if (isDone(r.canalizacion)) rTasks++;
+      if (isDone(r.cableado)) rTasks++;
+      if (isDone(r.encinchado)) rTasks++;
+      if (isDone(r.llegadaCampo)) rTasks++;
+      if (isDone(r.etiquetadoCampo)) rTasks++;
+      if (isDone(r.conexionCampo)) rTasks++;
+      if (isDone(r.llegadaTab)) rTasks++;
+      if (isDone(r.etiquetadoTab)) rTasks++;
+      if (isDone(r.conexionTab)) rTasks++;
+      tareasTrayecCompletadas += rTasks;
+      if (isDone(r.conexionTab) || rTasks === 10) trayecCompletadas++;
+    }
+    const totalTareasTrayec = countTrayec * 10;
+    const avanceTrayecPct =
+      totalTareasTrayec > 0
+        ? (tareasTrayecCompletadas / totalTareasTrayec) * 100
+        : 0;
+
+    // KPI Luminarias, Contactos y Apagadores (6 etapas)
+    let tareasLuminCompletadas = 0;
+    let luminCompletadas = 0;
+    for (const r of rowsLumin) {
+      let rTasks = 0;
+      if (isDone(r.soporteria)) rTasks++;
+      if (isDone(r.soporteriaCliente)) rTasks++;
+      if (isDone(r.preparacionMontaje)) rTasks++;
+      if (isDone(r.montaje)) rTasks++;
+      if (isDone(r.conexion)) rTasks++;
+      if (isDone(r.prueba)) rTasks++;
+      tareasLuminCompletadas += rTasks;
+      if (isDone(r.prueba) || rTasks === 6) luminCompletadas++;
+    }
+    const totalTareasLumin = countLumin * 6;
+    const avanceLuminPct =
+      totalTareasLumin > 0
+        ? (tareasLuminCompletadas / totalTareasLumin) * 100
+        : 0;
+
     const missingInfoBasica: string[] = [];
     if (!project.liderCliente?.trim())
       missingInfoBasica.push('Líder del Cliente');
@@ -356,6 +431,8 @@ export class ProjectsService {
     const instrumentacionPendiente = countInstru === 0;
     const valvulasPendiente = countValv === 0;
     const motorPendiente = countMotor === 0;
+    const trayectoriasPendiente = countTrayec === 0;
+    const luminariasPendiente = countLumin === 0;
 
     const checklistPreArranque = {
       bomPendiente,
@@ -363,19 +440,25 @@ export class ProjectsService {
       instrumentacionPendiente,
       valvulasPendiente,
       motorPendiente,
+      trayectoriasPendiente,
+      luminariasPendiente,
       missingInfoBasica,
       counts: {
         cotizados: cotizados.length,
         instrumentacion: countInstru,
         valvulas: countValv,
         motor: countMotor,
+        trayectorias: countTrayec,
+        luminarias: countLumin,
       },
       totalPendientes:
         (bomPendiente ? 1 : 0) +
         (infoBasicaPendiente ? 1 : 0) +
         (instrumentacionPendiente ? 1 : 0) +
         (valvulasPendiente ? 1 : 0) +
-        (motorPendiente ? 1 : 0),
+        (motorPendiente ? 1 : 0) +
+        (trayectoriasPendiente ? 1 : 0) +
+        (luminariasPendiente ? 1 : 0),
     };
 
     return {
@@ -420,6 +503,20 @@ export class ProjectsService {
           completados: motorCompletados,
           tareasCompletadas: tareasMotorCompletadas,
           totalTareas: totalTareasMotor,
+        },
+        avanceTrayectorias: {
+          porcentaje: Number(avanceTrayecPct.toFixed(1)),
+          total: countTrayec,
+          completados: trayecCompletadas,
+          tareasCompletadas: tareasTrayecCompletadas,
+          totalTareas: totalTareasTrayec,
+        },
+        avanceLuminarias: {
+          porcentaje: Number(avanceLuminPct.toFixed(1)),
+          total: countLumin,
+          completados: luminCompletadas,
+          tareasCompletadas: tareasLuminCompletadas,
+          totalTareas: totalTareasLumin,
         },
       },
       checklistPreArranque,

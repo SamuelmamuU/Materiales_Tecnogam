@@ -19,10 +19,22 @@ import {
   Trash2,
 } from 'lucide-react';
 
-export type ModuloEspecializado = 'instrumentacion' | 'valvulas' | 'motor';
+export type ModuloEspecializado =
+  | 'instrumentacion'
+  | 'valvulas'
+  | 'motor'
+  | 'trayectorias'
+  | 'luminarias';
 
 export const isCheckedValue = (v: any): boolean =>
-  v === '1' || v === 1 || v === 'LISTO' || v === 'CONECTADO';
+  v === '1' ||
+  v === 1 ||
+  v === 'LISTO' ||
+  v === 'Listo' ||
+  v === 'CONECTADO' ||
+  v === 'No Aplica' ||
+  v === 'NO APLICA' ||
+  v === 'NA';
 
 interface ColumnDef {
   key: string;
@@ -221,6 +233,65 @@ const MODULO_CONFIG: Record<
       { key: 'conexionMotor', label: 'Conexión Motor', isOrange: true, type: 'check' },
       { key: 'conexionCcm', label: 'Conexión CCM', isOrange: true, type: 'check' },
       { key: 'motorSoloRun', label: 'Solo-Run', isOrange: true, type: 'check' },
+      { key: 'notas', label: 'Notas', isOrange: true, type: 'text' },
+    ],
+  },
+  trayectorias: {
+    title: 'Avance de Trayectorias',
+    description:
+      'Control de soportería, canalización, cableado, encinchado y llegada/etiquetado/conexión en campo y tablero.',
+    columns: [
+      { key: 'item', label: 'Item', isOrange: false, type: 'number' },
+      { key: 'trayectoria', label: 'Trayectoria', isOrange: false, type: 'text', required: true },
+      { key: 'longitud', label: 'Longitud', isOrange: false, type: 'text' },
+      { key: 'noCircuitos', label: 'No. Circuitos', isOrange: false, type: 'text' },
+      // Supervisor
+      { key: 'soporteria', label: 'Soportería', isOrange: true, type: 'check' },
+      { key: 'canalizacion', label: 'Canalización', isOrange: true, type: 'check' },
+      { key: 'cableado', label: 'Cableado', isOrange: true, type: 'check' },
+      { key: 'encinchado', label: 'Encinchado', isOrange: true, type: 'check' },
+      { key: 'llegadaCampo', label: 'Llegada Campo', isOrange: true, type: 'check' },
+      { key: 'etiquetadoCampo', label: 'Etiquetado Campo', isOrange: true, type: 'check' },
+      { key: 'conexionCampo', label: 'Conexión Campo', isOrange: true, type: 'check' },
+      { key: 'llegadaTab', label: 'Llegada Tab', isOrange: true, type: 'check' },
+      { key: 'etiquetadoTab', label: 'Etiquetado Tab', isOrange: true, type: 'check' },
+      { key: 'conexionTab', label: 'Conexión Tab', isOrange: true, type: 'check' },
+      { key: 'notas', label: 'Notas', isOrange: true, type: 'text' },
+    ],
+  },
+  luminarias: {
+    title: 'Luminarias, Contactos y Apagadores',
+    description:
+      'Control de soportería, preparación de montaje, instalación, conexión y pruebas de luminarias, contactos y apagadores.',
+    columns: [
+      { key: 'item', label: 'Item', isOrange: false, type: 'number' },
+      { key: 'tagInterno', label: 'Tag Interno', isOrange: false, type: 'text', required: true },
+      { key: 'ubicacion', label: 'Ubicación', isOrange: false, type: 'text' },
+      // Supervisor
+      {
+        key: 'soporteria',
+        label: 'Soportería',
+        isOrange: true,
+        type: 'options',
+        options: ['Pendiente', 'Listo', 'No Aplica'],
+      },
+      {
+        key: 'soporteriaCliente',
+        label: 'Soportería por cliente',
+        isOrange: true,
+        type: 'options',
+        options: ['Pendiente', 'Listo', 'No Aplica'],
+      },
+      {
+        key: 'preparacionMontaje',
+        label: 'Preparación p/montaje',
+        isOrange: true,
+        type: 'options',
+        options: ['Pendiente', 'Listo', 'No Aplica'],
+      },
+      { key: 'montaje', label: 'Montaje', isOrange: true, type: 'check' },
+      { key: 'conexion', label: 'Conexión', isOrange: true, type: 'check' },
+      { key: 'prueba', label: 'Prueba', isOrange: true, type: 'check' },
       { key: 'notas', label: 'Notas', isOrange: true, type: 'text' },
     ],
   },
@@ -687,6 +758,12 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
         String(r.tag || '')
           .toLowerCase()
           .includes(term) ||
+        String(r.tagInterno || '')
+          .toLowerCase()
+          .includes(term) ||
+        String(r.trayectoria || '')
+          .toLowerCase()
+          .includes(term) ||
         String(r.item || '')
           .toLowerCase()
           .includes(term) ||
@@ -715,7 +792,12 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
     let conexionCount = 0;
 
     for (const r of rows) {
-      if (r.cableado === '1' || r.cableadoNeum === '1' || r.cableadoCtrl === '1') {
+      if (
+        r.cableado === '1' ||
+        r.cableadoNeum === '1' ||
+        r.cableadoCtrl === '1' ||
+        r.montaje === '1'
+      ) {
         cableadoCount++;
       }
       if (
@@ -723,7 +805,9 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
         r.conexionPlanta === 'CONECTADO' ||
         r.conexionPlantaNeum === '1' ||
         r.conexionPlantaCtrl === '1' ||
-        r.conexionMotor === '1'
+        r.conexionMotor === '1' ||
+        r.conexionCampo === '1' ||
+        r.conexion === '1'
       ) {
         conexionCount++;
       }
@@ -744,7 +828,7 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
             </span>
             {stats.total > 0 && (
               <span className="px-2 py-0.5 rounded-full bg-[#EAF3DE] text-[#27500A] text-[11px] font-bold">
-                Cableado: {stats.cableadoCount}/{stats.total} (
+                {modulo === 'luminarias' ? 'Montaje' : 'Cableado'}: {stats.cableadoCount}/{stats.total} (
                 {Math.round((stats.cableadoCount / stats.total) * 100)}%)
               </span>
             )}
@@ -870,7 +954,7 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[#8B8A84]" />
           <input
             type="text"
-            placeholder="Buscar por Tag, Item o Descripción..."
+            placeholder="Buscar por Tag, Trayectoria, Item o Descripción..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full h-8 pl-8 pr-3 bg-white border border-[#C9C7BD] rounded-lg text-xs font-medium focus:outline-hidden focus:border-[#1C1C1A]"
@@ -1188,7 +1272,11 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
                             onClick={() =>
                               handleDeleteRow(
                                 row.id,
-                                row.tag || row.part || (row.item ? `Ítem ${row.item}` : 'este registro'),
+                                row.tag ||
+                                  row.tagInterno ||
+                                  row.trayectoria ||
+                                  row.part ||
+                                  (row.item ? `Ítem ${row.item}` : 'este registro'),
                               )
                             }
                             className="p-1.5 text-[#C23939] hover:bg-[#FDE8E8] rounded-lg transition-colors cursor-pointer"
@@ -1477,7 +1565,12 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
                 </h3>
                 <p className="text-xs text-[#5F5E5A]">
                   Edita especificaciones técnicas de ingeniería o avances reportados en planta para{' '}
-                  {editingRow.tag || editingRow.part || `Ítem ${editingRow.item}`}.
+                  {editingRow.tag ||
+                    editingRow.tagInterno ||
+                    editingRow.trayectoria ||
+                    editingRow.part ||
+                    `Ítem ${editingRow.item}`}
+                  .
                 </p>
               </div>
               <button

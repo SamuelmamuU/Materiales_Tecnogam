@@ -96,6 +96,8 @@ model Proyecto {
   avancesInstrumentacion AvanceInstrumentacion[]
   avancesValvulas        AvanceValvula[]
   avancesMotores         AvanceMotor[]
+  avancesTrayectorias    AvanceTrayectoria[]
+  avancesLuminarias      AvanceLuminaria[]
   jornadas               JornadaLaboral[]
 
   @@map("proyectos")
@@ -287,7 +289,7 @@ model BitacoraSincronizacion {
 
 model AvanceCeldaAuditoria {
   id            String   @id @default(uuid())
-  modulo        String   @map("modulo") // 'instrumentacion' | 'valvulas' | 'motor'
+  modulo        String   @map("modulo") // 'instrumentacion' | 'valvulas' | 'motor' | 'trayectorias' | 'luminarias'
   filaId        String   @map("fila_id")
   columna       String   @map("columna")
   valorAnterior String?  @map("valor_anterior")
@@ -417,6 +419,71 @@ model AvanceMotor {
 
   @@index([proyectoId])
   @@map("avances_motores")
+}
+
+model AvanceTrayectoria {
+  id              String   @id @default(uuid())
+  proyectoId      String   @map("proyecto_id")
+
+  // Columnas Negras (Admin)
+  item            Int
+  trayectoria     String
+  longitud        String
+  noCircuitos     String   @map("no_circuitos")
+
+  // Columnas Naranjas (Supervisor)
+  soporteria      String?  @default("0")
+  canalizacion    String?  @default("0")
+  cableado        String?  @default("0")
+  encinchado      String?  @default("0")
+  llegadaCampo    String?  @default("0") @map("llegada_campo")
+  etiquetadoCampo String?  @default("0") @map("etiquetado_campo")
+  conexionCampo   String?  @default("0") @map("conexion_campo")
+  llegadaTab      String?  @default("0") @map("llegada_tab")
+  etiquetadoTab   String?  @default("0") @map("etiquetado_tab")
+  conexionTab     String?  @default("0") @map("conexion_tab")
+  notas           String?
+
+  // Metadatos de auditoría última edición por celda
+  celdasAudit     Json?    @map("celdas_audit")
+
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt      @map("updated_at")
+
+  proyecto        Proyecto @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+
+  @@index([proyectoId])
+  @@map("avances_trayectorias")
+}
+
+model AvanceLuminaria {
+  id                 String   @id @default(uuid())
+  proyectoId         String   @map("proyecto_id")
+
+  // Columnas Negras (Admin)
+  item               Int
+  tagInterno         String   @map("tag_interno")
+  ubicacion          String
+
+  // Columnas Naranjas (Supervisor)
+  soporteria         String?  @default("Pendiente")
+  soporteriaCliente  String?  @default("Pendiente") @map("soporteria_cliente")
+  preparacionMontaje String?  @default("Pendiente") @map("preparacion_montaje")
+  montaje            String?  @default("0")
+  conexion           String?  @default("0")
+  prueba             String?  @default("0")
+  notas              String?
+
+  // Metadatos de auditoría última edición por celda
+  celdasAudit        Json?    @map("celdas_audit")
+
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt      @map("updated_at")
+
+  proyecto           Proyecto @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+
+  @@index([proyectoId])
+  @@map("avances_luminarias")
 }
 
 model JornadaLaboral {

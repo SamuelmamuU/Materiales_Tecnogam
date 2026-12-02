@@ -62,6 +62,10 @@
 ### RF-5 · Avances (consulta y agregación)
 - RF-5.1 Consulta de avances por proyecto, con filtros por tipo (planeado/no planeado), subtipo y rango de fecha.
 - RF-5.2 Cálculo de porcentaje de avance **acumulado** (histórico del proyecto) y **diario** (del día/periodo actual), ambos disponibles para alimentar los dashboards.
+- RF-5.3 **Avances Especializados Multidisciplina**: Gestión tabular segregada por rol (especificaciones técnicas del Administrador en columnas negras y reporte de campo del Supervisor en columnas naranjas) con auditoría celda por celda y CRUD completo administrativo para cinco módulos: **Instrumentación**, **Válvulas**, **Motores**, **Trayectorias** y **Luminarias, Contactos y Apagadores**.
+- RF-5.4 **Módulo de Trayectorias**: Control por ítem, trayectoria, longitud y número de circuitos de las etapas en obra (`Soportería`, `Canalización`, `Cableado`, `Encinchado`, `Llegada Campo`, `Etiquetado Campo`, `Conexión Campo`, `Llegada Tab`, `Etiquetado Tab`, `Conexión Tab` y `Notas`).
+- RF-5.5 **Módulo de Luminarias, Contactos y Apagadores**: Control por ítem, Tag Interno y Ubicación mediante estados tri-opción (`Pendiente`, `Listo`, `No Aplica`) para `Soportería`, `Soportería por cliente` y `Preparación p/montaje`, más checkboxes de `Montaje`, `Conexión`, `Prueba` y `Notas`.
+- RF-5.6 **Captura Móvil Ergonómica en Campo**: Habilitación completa de los 5 módulos especializados en Android con barra de progreso, filtros rápidos (`Todos`, `Pendientes`, `Completos`), tarjetas táctiles con selectores directos de un toque y formulario modal para metros de cable/tubing y notas.
 
 ### RF-6 · Dashboards y Reportes
 
@@ -102,6 +106,13 @@
 | TiempoMuerto | Causa, duración, proyecto, frente de trabajo. |
 | Hito | Nombre, fecha objetivo, estatus, proyecto asociado. |
 | BitacoraSincronizacion | Registro de cambios locales/remotos y su estatus de sincronización. |
+| AvanceInstrumentacion | Control especializado por tag de instrumentos de planta y sus etapas de instalación, cableado y pruebas. |
+| AvanceValvula | Control especializado de válvulas (etapa neumática con Conector Rápido y control eléctrico con Sensor de posición). |
+| AvanceMotor | Control especializado de motores (especificación eléctrica y etapas de fuerza, aislamiento y solo-run). |
+| AvanceTrayectoria | Control especializado de rutas/trayectorias, longitud, circuitos y 10 etapas de canalización, cableado y conexión. |
+| AvanceLuminaria | Control especializado de luminarias, contactos y apagadores con estados tri-opción de soportería/preparación, montaje, conexión y prueba. |
+| AvanceCeldaAuditoria | Registro histórico inmutable de cambios por celda, autor y fecha (visible exclusivamente para Administrador). |
+| JornadaLaboral | Registro diario de inicio, fin, estado actual, horas trabajadas y tiempos muertos por supervisor. |
 
 ## 5. Requerimientos de UI (según mockup de referencia)
 

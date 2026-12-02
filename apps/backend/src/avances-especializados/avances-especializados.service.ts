@@ -51,6 +51,28 @@ export const ORANGE_COLUMNS: Record<string, string[]> = {
     'motorSoloRun',
     'notas',
   ],
+  trayectorias: [
+    'soporteria',
+    'canalizacion',
+    'cableado',
+    'encinchado',
+    'llegadaCampo',
+    'etiquetadoCampo',
+    'conexionCampo',
+    'llegadaTab',
+    'etiquetadoTab',
+    'conexionTab',
+    'notas',
+  ],
+  luminarias: [
+    'soporteria',
+    'soporteriaCliente',
+    'preparacionMontaje',
+    'montaje',
+    'conexion',
+    'prueba',
+    'notas',
+  ],
 };
 
 @Injectable()
@@ -85,6 +107,16 @@ export class AvancesEspecializadosService {
       rows = await this.prisma.avanceMotor.findMany({
         where: { proyectoId: projectId },
         orderBy: { part: 'asc' },
+      });
+    } else if (validModulo === 'trayectorias') {
+      rows = await this.prisma.avanceTrayectoria.findMany({
+        where: { proyectoId: projectId },
+        orderBy: { item: 'asc' },
+      });
+    } else if (validModulo === 'luminarias') {
+      rows = await this.prisma.avanceLuminaria.findMany({
+        where: { proyectoId: projectId },
+        orderBy: { item: 'asc' },
       });
     }
 
@@ -202,6 +234,51 @@ export class AvancesEspecializadosService {
           conexionCcm: '0',
           motorSoloRun: '0',
           notas: null,
+        },
+      });
+    } else if (validModulo === 'trayectorias') {
+      const currentCount = await this.prisma.avanceTrayectoria.count({
+        where: { proyectoId: projectId },
+      });
+      const item = data.item ? parseInt(data.item, 10) : currentCount + 1;
+      return this.prisma.avanceTrayectoria.create({
+        data: {
+          proyectoId: projectId,
+          item: isNaN(item) ? currentCount + 1 : item,
+          trayectoria: String(data.trayectoria || `TR-${item}`).trim(),
+          longitud: String(data.longitud || '0m').trim(),
+          noCircuitos: String(data.noCircuitos || '1').trim(),
+          soporteria: '0',
+          canalizacion: '0',
+          cableado: '0',
+          encinchado: '0',
+          llegadaCampo: '0',
+          etiquetadoCampo: '0',
+          conexionCampo: '0',
+          llegadaTab: '0',
+          etiquetadoTab: '0',
+          conexionTab: '0',
+          notas: data.notas ? String(data.notas).trim() : null,
+        },
+      });
+    } else if (validModulo === 'luminarias') {
+      const currentCount = await this.prisma.avanceLuminaria.count({
+        where: { proyectoId: projectId },
+      });
+      const item = data.item ? parseInt(data.item, 10) : currentCount + 1;
+      return this.prisma.avanceLuminaria.create({
+        data: {
+          proyectoId: projectId,
+          item: isNaN(item) ? currentCount + 1 : item,
+          tagInterno: String(data.tagInterno || `LUM-${item}`).trim(),
+          ubicacion: String(data.ubicacion || 'Nivel 0').trim(),
+          soporteria: 'Pendiente',
+          soporteriaCliente: 'Pendiente',
+          preparacionMontaje: 'Pendiente',
+          montaje: '0',
+          conexion: '0',
+          prueba: '0',
+          notas: data.notas ? String(data.notas).trim() : null,
         },
       });
     }
@@ -379,6 +456,81 @@ export class AvancesEspecializadosService {
         });
         insertedCount = res.count;
       }
+    } else if (validModulo === 'trayectorias') {
+      const getColVal = (row: string[], pattern: RegExp) => {
+        const idx = normalizedHeaders.findIndex((h) => pattern.test(h));
+        return idx !== -1 ? row[idx] : undefined;
+      };
+
+      const startItem =
+        (await this.prisma.avanceTrayectoria.count({
+          where: { proyectoId: projectId },
+        })) + 1;
+
+      const dataToInsert = rows.map((row, idx) => {
+        const rawItem = getColVal(row, /^item$/i);
+        const item = rawItem ? parseInt(rawItem, 10) : startItem + idx;
+        return {
+          proyectoId: projectId,
+          item: isNaN(item) ? startItem + idx : item,
+          trayectoria: getColVal(row, /trayec/i) || `TR-${item}`,
+          longitud: getColVal(row, /long/i) || '0m',
+          noCircuitos: getColVal(row, /circuit|no\./i) || '1',
+          soporteria: '0',
+          canalizacion: '0',
+          cableado: '0',
+          encinchado: '0',
+          llegadaCampo: '0',
+          etiquetadoCampo: '0',
+          conexionCampo: '0',
+          llegadaTab: '0',
+          etiquetadoTab: '0',
+          conexionTab: '0',
+          notas: getColVal(row, /nota/i) || null,
+        };
+      });
+
+      if (dataToInsert.length > 0) {
+        const res = await this.prisma.avanceTrayectoria.createMany({
+          data: dataToInsert,
+        });
+        insertedCount = res.count;
+      }
+    } else if (validModulo === 'luminarias') {
+      const getColVal = (row: string[], pattern: RegExp) => {
+        const idx = normalizedHeaders.findIndex((h) => pattern.test(h));
+        return idx !== -1 ? row[idx] : undefined;
+      };
+
+      const startItem =
+        (await this.prisma.avanceLuminaria.count({
+          where: { proyectoId: projectId },
+        })) + 1;
+
+      const dataToInsert = rows.map((row, idx) => {
+        const rawItem = getColVal(row, /^item$/i);
+        const item = rawItem ? parseInt(rawItem, 10) : startItem + idx;
+        return {
+          proyectoId: projectId,
+          item: isNaN(item) ? startItem + idx : item,
+          tagInterno: getColVal(row, /tag/i) || `LUM-${item}`,
+          ubicacion: getColVal(row, /ubic/i) || 'Nivel 0',
+          soporteria: 'Pendiente',
+          soporteriaCliente: 'Pendiente',
+          preparacionMontaje: 'Pendiente',
+          montaje: '0',
+          conexion: '0',
+          prueba: '0',
+          notas: getColVal(row, /nota/i) || null,
+        };
+      });
+
+      if (dataToInsert.length > 0) {
+        const res = await this.prisma.avanceLuminaria.createMany({
+          data: dataToInsert,
+        });
+        insertedCount = res.count;
+      }
     }
 
     return { success: true, count: insertedCount, modulo: validModulo };
@@ -435,6 +587,20 @@ export class AvancesEspecializadosService {
       ];
       return {
         filename: 'Plantilla_Valvulas.csv',
+        content: `${headers.join(',')}\n${sample.join(',')}\n`,
+      };
+    } else if (validModulo === 'trayectorias') {
+      const headers = ['Item', 'Trayectoria', 'Longitud', 'No. Circuitos'];
+      const sample = ['1', 'TR-01 Subestación a Área Proceso', '45m', '4'];
+      return {
+        filename: 'Plantilla_Trayectorias.csv',
+        content: `${headers.join(',')}\n${sample.join(',')}\n`,
+      };
+    } else if (validModulo === 'luminarias') {
+      const headers = ['Item', 'Tag Interno', 'Ubicacion'];
+      const sample = ['1', 'LUM-001', 'Nivel 1 Pasillo Norte'];
+      return {
+        filename: 'Plantilla_Luminarias.csv',
         content: `${headers.join(',')}\n${sample.join(',')}\n`,
       };
     } else {
@@ -605,6 +771,14 @@ export class AvancesEspecializadosService {
       existingRow = await this.prisma.avanceMotor.findUnique({
         where: { id: rowId },
       });
+    } else if (validModulo === 'trayectorias') {
+      existingRow = await this.prisma.avanceTrayectoria.findUnique({
+        where: { id: rowId },
+      });
+    } else if (validModulo === 'luminarias') {
+      existingRow = await this.prisma.avanceLuminaria.findUnique({
+        where: { id: rowId },
+      });
     }
 
     if (!existingRow || existingRow.proyectoId !== projectId) {
@@ -683,6 +857,16 @@ export class AvancesEspecializadosService {
       });
     } else if (validModulo === 'motor') {
       updatedRow = await this.prisma.avanceMotor.update({
+        where: { id: rowId },
+        data: sanitizedData,
+      });
+    } else if (validModulo === 'trayectorias') {
+      updatedRow = await this.prisma.avanceTrayectoria.update({
+        where: { id: rowId },
+        data: sanitizedData,
+      });
+    } else if (validModulo === 'luminarias') {
+      updatedRow = await this.prisma.avanceLuminaria.update({
         where: { id: rowId },
         data: sanitizedData,
       });
@@ -771,6 +955,14 @@ export class AvancesEspecializadosService {
       existingRow = await this.prisma.avanceMotor.findUnique({
         where: { id: rowId },
       });
+    } else if (validModulo === 'trayectorias') {
+      existingRow = await this.prisma.avanceTrayectoria.findUnique({
+        where: { id: rowId },
+      });
+    } else if (validModulo === 'luminarias') {
+      existingRow = await this.prisma.avanceLuminaria.findUnique({
+        where: { id: rowId },
+      });
     }
 
     if (!existingRow || existingRow.proyectoId !== projectId) {
@@ -791,6 +983,10 @@ export class AvancesEspecializadosService {
       await this.prisma.avanceValvula.delete({ where: { id: rowId } });
     } else if (validModulo === 'motor') {
       await this.prisma.avanceMotor.delete({ where: { id: rowId } });
+    } else if (validModulo === 'trayectorias') {
+      await this.prisma.avanceTrayectoria.delete({ where: { id: rowId } });
+    } else if (validModulo === 'luminarias') {
+      await this.prisma.avanceLuminaria.delete({ where: { id: rowId } });
     }
 
     return {
@@ -862,6 +1058,26 @@ export class AvancesEspecializadosService {
         where: { proyectoId: projectId },
       });
       deletedCount = res.count;
+    } else if (validModulo === 'trayectorias') {
+      const rows = await this.prisma.avanceTrayectoria.findMany({
+        where: { proyectoId: projectId },
+        select: { id: true },
+      });
+      ids = rows.map((r) => r.id);
+      const res = await this.prisma.avanceTrayectoria.deleteMany({
+        where: { proyectoId: projectId },
+      });
+      deletedCount = res.count;
+    } else if (validModulo === 'luminarias') {
+      const rows = await this.prisma.avanceLuminaria.findMany({
+        where: { proyectoId: projectId },
+        select: { id: true },
+      });
+      ids = rows.map((r) => r.id);
+      const res = await this.prisma.avanceLuminaria.deleteMany({
+        where: { proyectoId: projectId },
+      });
+      deletedCount = res.count;
     }
 
     if (ids.length > 0) {
@@ -894,13 +1110,16 @@ export class AvancesEspecializadosService {
     });
 
     const workbook = new ExcelJS.Workbook();
-    const sheetTitle =
-      validModulo === 'instrumentacion'
-        ? 'INSTRUMENTACION'
-        : validModulo === 'valvulas'
-          ? 'VALVULAS'
-          : 'MOTOR';
-    const worksheet = workbook.addWorksheet(sheetTitle);
+    const sheetTitleMap: Record<string, string> = {
+      instrumentacion: 'INSTRUMENTACION',
+      valvulas: 'VALVULAS',
+      motor: 'MOTOR',
+      trayectorias: 'TRAYECTORIAS',
+      luminarias: 'LUMINARIAS',
+    };
+    const worksheet = workbook.addWorksheet(
+      sheetTitleMap[validModulo] || 'AVANCE',
+    );
 
     const isAdmin = user.rol === Rol.administrador;
 
@@ -910,18 +1129,32 @@ export class AvancesEspecializadosService {
       this.buildValvulasExcel(worksheet, rows, isAdmin);
     } else if (validModulo === 'motor') {
       this.buildMotorExcel(worksheet, rows, isAdmin);
+    } else if (validModulo === 'trayectorias') {
+      this.buildTrayectoriasExcel(worksheet, rows, isAdmin);
+    } else if (validModulo === 'luminarias') {
+      this.buildLuminariasExcel(worksheet, rows, isAdmin);
     }
 
     return (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
   }
 
-  private normalizeModulo(m: string): 'instrumentacion' | 'valvulas' | 'motor' {
+  private normalizeModulo(
+    m: string,
+  ): 'instrumentacion' | 'valvulas' | 'motor' | 'trayectorias' | 'luminarias' {
     const lower = (m || '').toLowerCase().trim();
     if (lower.includes('instru')) return 'instrumentacion';
     if (lower.includes('valv')) return 'valvulas';
     if (lower.includes('motor')) return 'motor';
+    if (lower.includes('trayec')) return 'trayectorias';
+    if (
+      lower.includes('lumin') ||
+      lower.includes('contacto') ||
+      lower.includes('apagador')
+    ) {
+      return 'luminarias';
+    }
     throw new BadRequestException(
-      `Módulo inválido: '${m}'. Opciones permitidas: 'instrumentacion', 'valvulas', 'motor'`,
+      `Módulo inválido: '${m}'. Opciones permitidas: 'instrumentacion', 'valvulas', 'motor', 'trayectorias', 'luminarias'`,
     );
   }
 
@@ -1242,6 +1475,142 @@ export class AvancesEspecializadosService {
     this.autoFitColumns(ws);
   }
 
+  private renderCorporateExcelSheet(
+    ws: ExcelJS.Worksheet,
+    rows: any[],
+    isAdmin: boolean,
+    headers: Array<{ key: string; label: string; isOrange: boolean }>,
+    adminTitle: string,
+    supervisorTitle: string,
+  ) {
+    const adminColCount = headers.filter((h) => !h.isOrange).length;
+    const supervisorColCount = headers.filter((h) => h.isOrange).length;
+
+    ws.mergeCells(1, 1, 1, adminColCount);
+    const superAdmin = ws.getCell(1, 1);
+    superAdmin.value = adminTitle;
+    this.applyHeaderStyle(superAdmin, '1C1C1A', 'FFFFFF');
+
+    const supColStart = adminColCount + 1;
+    const totalSupCols = isAdmin
+      ? supervisorColCount * 2
+      : supervisorColCount;
+    ws.mergeCells(1, supColStart, 1, adminColCount + totalSupCols);
+    const superSup = ws.getCell(1, supColStart);
+    superSup.value = supervisorTitle;
+    this.applyHeaderStyle(superSup, 'C55A11', 'FFFFFF');
+
+    let cIdx = 1;
+    for (const h of headers) {
+      const cell = ws.getCell(2, cIdx);
+      cell.value = h.label;
+      this.applyHeaderStyle(cell, h.isOrange ? 'E97132' : '2E2E2C', 'FFFFFF');
+      cIdx++;
+
+      if (h.isOrange && isAdmin) {
+        const auditCell = ws.getCell(2, cIdx);
+        auditCell.value = `${h.label} (Auditoría)`;
+        this.applyHeaderStyle(auditCell, '5F5E5A', 'FFFFFF');
+        cIdx++;
+      }
+    }
+
+    let rIdx = 3;
+    for (const r of rows) {
+      cIdx = 1;
+      const audit = (r.celdasAudit as Record<string, any>) || {};
+      for (const h of headers) {
+        const cell = ws.getCell(rIdx, cIdx);
+        cell.value = r[h.key] ?? '';
+        this.applyDataBorders(cell);
+        cIdx++;
+
+        if (h.isOrange && isAdmin) {
+          const auditCell = ws.getCell(rIdx, cIdx);
+          const colAudit = audit[h.key];
+          auditCell.value = colAudit
+            ? `${colAudit.usuarioNombre || 'Usuario'} - ${new Date(colAudit.fechaEdicion).toLocaleDateString()} ${new Date(colAudit.fechaEdicion).toLocaleTimeString()}`
+            : 'Sin modif.';
+          this.applyDataBorders(auditCell);
+          auditCell.font = { italic: true, size: 9, color: { argb: '71717A' } };
+          cIdx++;
+        }
+      }
+      rIdx++;
+    }
+
+    this.autoFitColumns(ws);
+  }
+
+  private buildTrayectoriasExcel(
+    ws: ExcelJS.Worksheet,
+    rows: any[],
+    isAdmin: boolean,
+  ) {
+    const headers = [
+      { key: 'item', label: 'Item', isOrange: false },
+      { key: 'trayectoria', label: 'Trayectoria', isOrange: false },
+      { key: 'longitud', label: 'Longitud', isOrange: false },
+      { key: 'noCircuitos', label: 'No. Circuitos', isOrange: false },
+      { key: 'soporteria', label: 'Soportería', isOrange: true },
+      { key: 'canalizacion', label: 'Canalización', isOrange: true },
+      { key: 'cableado', label: 'Cableado', isOrange: true },
+      { key: 'encinchado', label: 'Encinchado', isOrange: true },
+      { key: 'llegadaCampo', label: 'Llegada Campo', isOrange: true },
+      { key: 'etiquetadoCampo', label: 'Etiquetado Campo', isOrange: true },
+      { key: 'conexionCampo', label: 'Conexión Campo', isOrange: true },
+      { key: 'llegadaTab', label: 'Llegada Tab', isOrange: true },
+      { key: 'etiquetadoTab', label: 'Etiquetado Tab', isOrange: true },
+      { key: 'conexionTab', label: 'Conexión Tab', isOrange: true },
+      { key: 'notas', label: 'Notas', isOrange: true },
+    ];
+
+    this.renderCorporateExcelSheet(
+      ws,
+      rows,
+      isAdmin,
+      headers,
+      'DATOS QUE SUBE EL ADMINISTRADOR',
+      'LOS REPORTES QUE DEBE HACER EL SUPERVISOR',
+    );
+  }
+
+  private buildLuminariasExcel(
+    ws: ExcelJS.Worksheet,
+    rows: any[],
+    isAdmin: boolean,
+  ) {
+    const headers = [
+      { key: 'item', label: 'Item', isOrange: false },
+      { key: 'tagInterno', label: 'Tag Interno', isOrange: false },
+      { key: 'ubicacion', label: 'Ubicación', isOrange: false },
+      { key: 'soporteria', label: 'Soportería', isOrange: true },
+      {
+        key: 'soporteriaCliente',
+        label: 'Soportería por cliente',
+        isOrange: true,
+      },
+      {
+        key: 'preparacionMontaje',
+        label: 'Preparación p/montaje',
+        isOrange: true,
+      },
+      { key: 'montaje', label: 'Montaje', isOrange: true },
+      { key: 'conexion', label: 'Conexión', isOrange: true },
+      { key: 'prueba', label: 'Prueba', isOrange: true },
+      { key: 'notas', label: 'Notas', isOrange: true },
+    ];
+
+    this.renderCorporateExcelSheet(
+      ws,
+      rows,
+      isAdmin,
+      headers,
+      'DATOS QUE SUBE EL ADMINISTRADOR',
+      'LOS REPORTES QUE DEBE HACER EL SUPERVISOR',
+    );
+  }
+
   private applyHeaderStyle(
     cell: ExcelJS.Cell,
     bgColor: string,
@@ -1296,7 +1665,12 @@ export class AvancesEspecializadosService {
 
   private async ensureInitialSeed(
     projectId: string,
-    modulo: 'instrumentacion' | 'valvulas' | 'motor',
+    modulo:
+      | 'instrumentacion'
+      | 'valvulas'
+      | 'motor'
+      | 'trayectorias'
+      | 'luminarias',
   ) {
     try {
       if (modulo === 'instrumentacion') {
@@ -1314,6 +1688,67 @@ export class AvancesEspecializadosService {
           where: { proyectoId: projectId },
         });
         if (count > 0) return;
+      } else if (modulo === 'trayectorias') {
+        const count = await this.prisma.avanceTrayectoria.count({
+          where: { proyectoId: projectId },
+        });
+        if (count > 0) return;
+
+        await this.prisma.avanceTrayectoria.createMany({
+          data: [
+            {
+              proyectoId: projectId,
+              item: 1,
+              trayectoria: 'TR-01 Subestación a Área de Proceso',
+              longitud: '45 m',
+              noCircuitos: '4',
+            },
+            {
+              proyectoId: projectId,
+              item: 2,
+              trayectoria: 'TR-02 Tablero CCM a Zona Envasado',
+              longitud: '32 m',
+              noCircuitos: '6',
+            },
+            {
+              proyectoId: projectId,
+              item: 3,
+              trayectoria: 'TR-03 Rack Principal Nivel 1',
+              longitud: '60 m',
+              noCircuitos: '8',
+            },
+          ],
+        });
+        return;
+      } else if (modulo === 'luminarias') {
+        const count = await this.prisma.avanceLuminaria.count({
+          where: { proyectoId: projectId },
+        });
+        if (count > 0) return;
+
+        await this.prisma.avanceLuminaria.createMany({
+          data: [
+            {
+              proyectoId: projectId,
+              item: 1,
+              tagInterno: 'LUM-001',
+              ubicacion: 'Nivel 1 Pasillo Norte',
+            },
+            {
+              proyectoId: projectId,
+              item: 2,
+              tagInterno: 'CTO-002',
+              ubicacion: 'Nivel 1 Área Operativa',
+            },
+            {
+              proyectoId: projectId,
+              item: 3,
+              tagInterno: 'APG-003',
+              ubicacion: 'Acceso Cuarto de Control',
+            },
+          ],
+        });
+        return;
       }
 
       // Buscar archivo excel

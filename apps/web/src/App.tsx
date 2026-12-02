@@ -37,6 +37,8 @@ import {
   Gauge,
   Workflow,
   Zap,
+  GitBranch,
+  Lightbulb,
 } from 'lucide-react';
 
 // Componente simple para proteger rutas privadas
@@ -302,6 +304,20 @@ interface DashboardData {
       tareasCompletadas?: number;
       totalTareas?: number;
     };
+    avanceTrayectorias?: {
+      porcentaje: number;
+      total: number;
+      completados: number;
+      tareasCompletadas?: number;
+      totalTareas?: number;
+    };
+    avanceLuminarias?: {
+      porcentaje: number;
+      total: number;
+      completados: number;
+      tareasCompletadas?: number;
+      totalTareas?: number;
+    };
   };
   hitos: Hito[];
   reconciliation: ReconciliationItem[];
@@ -316,11 +332,15 @@ interface DashboardData {
     instrumentacionPendiente: boolean;
     valvulasPendiente: boolean;
     motorPendiente: boolean;
+    trayectoriasPendiente?: boolean;
+    luminariasPendiente?: boolean;
     counts: {
       cotizados: number;
       instrumentacion: number;
       valvulas: number;
       motor: number;
+      trayectorias?: number;
+      luminarias?: number;
     };
   };
 }
@@ -404,7 +424,7 @@ function Dashboard() {
   const [filterFechaFin, setFilterFechaFin] = useState<string>('');
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [avanceSubTab, setAvanceSubTab] = useState<
-    'diaria' | 'instrumentacion' | 'valvulas' | 'motor'
+    'diaria' | 'instrumentacion' | 'valvulas' | 'motor' | 'trayectorias' | 'luminarias'
   >('diaria');
 
   // Estados de S-Curve y Timeline (Fase 7 / Tarea 5.5)
@@ -3209,7 +3229,7 @@ function Dashboard() {
             </div>
 
             {/* GRILLA DE KPIS DE CONTROL */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
               <div className="bg-white border border-[#E3E1D9] rounded-2xl p-4 shadow-sm flex flex-col justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-[#EAF3DE] flex items-center justify-center text-[#27500A] shrink-0">
@@ -3346,6 +3366,74 @@ function Dashboard() {
                   <span className="block text-[10px] text-[#5F5E5A] mt-1">
                     {dashboardData.kpis.avanceMotores?.completados ?? 0} /{' '}
                     {dashboardData.kpis.avanceMotores?.total ?? 0} motores
+                  </span>
+                </div>
+              </div>
+
+              {/* KPI NUEVO: TRAYECTORIAS */}
+              <div className="bg-white border border-[#E3E1D9] rounded-2xl p-4 shadow-sm flex flex-col justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#E0F2FE] flex items-center justify-center text-[#0369A1] shrink-0">
+                    <GitBranch className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-[11px] font-semibold text-[#5F5E5A] truncate">
+                      Trayectorias
+                    </span>
+                    <span className="block text-xl font-bold text-[#1C1C1A] leading-tight">
+                      {(dashboardData.kpis.avanceTrayectorias?.porcentaje ?? 0).toFixed(1)}%
+                    </span>
+                  </div>
+                </div>
+                <div>
+                  <div className="w-full bg-[#F7F7F5] h-1.5 rounded-full mt-3 overflow-hidden border border-[#E3E1D9]">
+                    <div
+                      className="bg-[#0369A1] h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${Math.min(
+                          dashboardData.kpis.avanceTrayectorias?.porcentaje ?? 0,
+                          100,
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="block text-[10px] text-[#5F5E5A] mt-1">
+                    {dashboardData.kpis.avanceTrayectorias?.completados ?? 0} /{' '}
+                    {dashboardData.kpis.avanceTrayectorias?.total ?? 0} rutas
+                  </span>
+                </div>
+              </div>
+
+              {/* KPI NUEVO: LUMINARIAS, CONTACTOS Y APAGADORES */}
+              <div className="bg-white border border-[#E3E1D9] rounded-2xl p-4 shadow-sm flex flex-col justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#FEF9C3] flex items-center justify-center text-[#A16207] shrink-0">
+                    <Lightbulb className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-[11px] font-semibold text-[#5F5E5A] truncate">
+                      Luminarias / Cont.
+                    </span>
+                    <span className="block text-xl font-bold text-[#1C1C1A] leading-tight">
+                      {(dashboardData.kpis.avanceLuminarias?.porcentaje ?? 0).toFixed(1)}%
+                    </span>
+                  </div>
+                </div>
+                <div>
+                  <div className="w-full bg-[#F7F7F5] h-1.5 rounded-full mt-3 overflow-hidden border border-[#E3E1D9]">
+                    <div
+                      className="bg-[#CA8A04] h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${Math.min(
+                          dashboardData.kpis.avanceLuminarias?.porcentaje ?? 0,
+                          100,
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="block text-[10px] text-[#5F5E5A] mt-1">
+                    {dashboardData.kpis.avanceLuminarias?.completados ?? 0} /{' '}
+                    {dashboardData.kpis.avanceLuminarias?.total ?? 0} puntos
                   </span>
                 </div>
               </div>
@@ -3629,6 +3717,78 @@ function Dashboard() {
                                 className="flex items-center gap-1 px-2.5 py-1.5 bg-[#D97706] hover:bg-[#b45309] text-white rounded-lg text-xs font-bold cursor-pointer transition-colors shadow-2xs"
                               >
                                 <span>Cargar Motores</span>
+                                <ArrowRight className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Trayectorias */}
+                        {dashboardData.checklistPreArranque.trayectoriasPendiente && (
+                          <div className="bg-white border border-[#E3E1D9] hover:border-[#BA7517]/50 rounded-xl p-4 shadow-2xs flex flex-col justify-between transition-all">
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-2.5">
+                                <div className="w-8 h-8 rounded-lg bg-[#E0F2FE] text-[#0369A1] flex items-center justify-center shrink-0">
+                                  <GitBranch className="w-4 h-4" />
+                                </div>
+                                <span className="text-xs font-bold text-[#1C1C1A]">
+                                  Listado de Trayectorias
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-[#5F5E5A] leading-relaxed">
+                                0 trayectorias cargadas. Define rutas, longitud estimada y número de
+                                circuitos para reporte en planta.
+                              </p>
+                            </div>
+                            <div className="mt-3 pt-3 border-t border-[#F1EFE8] flex items-center justify-between">
+                              <span className="text-[10px] text-[#BA7517] font-semibold">
+                                0 registros
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveTab('avances');
+                                  setAvanceSubTab('trayectorias');
+                                }}
+                                className="flex items-center gap-1 px-2.5 py-1.5 bg-[#0369A1] hover:bg-[#025a8b] text-white rounded-lg text-xs font-bold cursor-pointer transition-colors shadow-2xs"
+                              >
+                                <span>Cargar Trayectorias</span>
+                                <ArrowRight className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Luminarias, Contactos y Apagadores */}
+                        {dashboardData.checklistPreArranque.luminariasPendiente && (
+                          <div className="bg-white border border-[#E3E1D9] hover:border-[#BA7517]/50 rounded-xl p-4 shadow-2xs flex flex-col justify-between transition-all">
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-2.5">
+                                <div className="w-8 h-8 rounded-lg bg-[#FEF9C3] text-[#A16207] flex items-center justify-center shrink-0">
+                                  <Lightbulb className="w-4 h-4" />
+                                </div>
+                                <span className="text-xs font-bold text-[#1C1C1A]">
+                                  Luminarias, Contactos y Apagadores
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-[#5F5E5A] leading-relaxed">
+                                0 registros cargados. Define los tags internos y ubicación en planta
+                                de luminarias, contactos y apagadores.
+                              </p>
+                            </div>
+                            <div className="mt-3 pt-3 border-t border-[#F1EFE8] flex items-center justify-between">
+                              <span className="text-[10px] text-[#BA7517] font-semibold">
+                                0 registros
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveTab('avances');
+                                  setAvanceSubTab('luminarias');
+                                }}
+                                className="flex items-center gap-1 px-2.5 py-1.5 bg-[#CA8A04] hover:bg-[#A16207] text-white rounded-lg text-xs font-bold cursor-pointer transition-colors shadow-2xs"
+                              >
+                                <span>Cargar Luminarias</span>
                                 <ArrowRight className="w-3 h-3" />
                               </button>
                             </div>
@@ -3932,6 +4092,30 @@ function Dashboard() {
                   >
                     <BarChart3 className="w-3.5 h-3.5 text-purple-500" />
                     Motor
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAvanceSubTab('trayectorias')}
+                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                      avanceSubTab === 'trayectorias'
+                        ? 'bg-[#1C1C1A] text-white shadow-xs'
+                        : 'bg-[#F1EFE8] text-[#5F5E5A] hover:bg-[#E3E1D9] hover:text-[#1C1C1A]'
+                    }`}
+                  >
+                    <GitBranch className="w-3.5 h-3.5 text-sky-500" />
+                    Trayectorias
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAvanceSubTab('luminarias')}
+                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                      avanceSubTab === 'luminarias'
+                        ? 'bg-[#1C1C1A] text-white shadow-xs'
+                        : 'bg-[#F1EFE8] text-[#5F5E5A] hover:bg-[#E3E1D9] hover:text-[#1C1C1A]'
+                    }`}
+                  >
+                    <Lightbulb className="w-3.5 h-3.5 text-yellow-500" />
+                    Luminarias, Contactos y Apagadores
                   </button>
                 </div>
 

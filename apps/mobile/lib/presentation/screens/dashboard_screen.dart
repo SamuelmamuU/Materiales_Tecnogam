@@ -288,12 +288,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             const SizedBox(height: 10),
 
-            // 2. Avances Especializados (Instrumentación, Válvulas, Motores)
+            // 2. Avances Especializados (Instrumentación, Válvulas, Motores, Trayectorias, Luminarias)
             _buildMenuButton(
               context: context,
               icon: Icons.checklist_rtl,
               title: 'Avances Especializados',
-              subtitle: 'Instrumentación, Válvulas y Motores (Checkboxes)',
+              subtitle: 'Instrumentación, Válvulas, Motores, Trayectorias y Luminarias',
               color: const Color(0xFF0C447C),
               bgColor: const Color(0xFFE6F1FB),
               screen: CaptureAvanceEspecializadoScreen(projectId: _activeProjectId),
