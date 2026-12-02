@@ -34,7 +34,38 @@ class ApiService {
     return headers;
   }
 
-  Future<ApiResponse> get(String endpoint) async {
+  Future<bool> _tryRefreshToken() async {
+    try {
+      final refreshToken = await ApiConfig.instance.getRefreshToken();
+      if (refreshToken == null || refreshToken.trim().isEmpty) {
+        return false;
+      }
+      final baseUrl = await ApiConfig.instance.getBaseUrl();
+      final url = Uri.parse('$baseUrl/auth/refresh');
+      final response = await http
+          .post(
+            url,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'refreshToken': refreshToken}),
+          )
+          .timeout(const Duration(seconds: 30));
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final data = jsonDecode(response.body);
+        final newAccess = data['accessToken']?.toString();
+        final newRefresh = data['refreshToken']?.toString() ?? refreshToken;
+        if (newAccess != null && newAccess.isNotEmpty) {
+          await ApiConfig.instance.setTokens(newAccess, newRefresh);
+          return true;
+        }
+      }
+    } catch (_) {
+      // Error de red al intentar renovar token
+    }
+    return false;
+  }
+
+  Future<ApiResponse> get(String endpoint, {bool retried = false}) async {
     try {
       final baseUrl = await ApiConfig.instance.getBaseUrl();
       final url = Uri.parse('$baseUrl$endpoint');
@@ -43,6 +74,13 @@ class ApiService {
       final response = await http.get(url, headers: headers).timeout(
             const Duration(seconds: 60),
           );
+
+      if (response.statusCode == 401 && !retried && !endpoint.contains('/auth/')) {
+        final refreshed = await _tryRefreshToken();
+        if (refreshed) {
+          return get(endpoint, retried: true);
+        }
+      }
 
       return _handleResponse(response);
     } on TimeoutException {
@@ -66,7 +104,7 @@ class ApiService {
     }
   }
 
-  Future<ApiResponse> post(String endpoint, Map<String, dynamic> body) async {
+  Future<ApiResponse> post(String endpoint, Map<String, dynamic> body, {bool retried = false}) async {
     try {
       final baseUrl = await ApiConfig.instance.getBaseUrl();
       final url = Uri.parse('$baseUrl$endpoint');
@@ -80,6 +118,13 @@ class ApiService {
           )
           .timeout(const Duration(seconds: 60));
 
+      if (response.statusCode == 401 && !retried && !endpoint.contains('/auth/')) {
+        final refreshed = await _tryRefreshToken();
+        if (refreshed) {
+          return post(endpoint, body, retried: true);
+        }
+      }
+
       return _handleResponse(response);
     } on TimeoutException {
       return ApiResponse(
@@ -102,7 +147,7 @@ class ApiService {
     }
   }
 
-  Future<ApiResponse> put(String endpoint, Map<String, dynamic> body) async {
+  Future<ApiResponse> put(String endpoint, Map<String, dynamic> body, {bool retried = false}) async {
     try {
       final baseUrl = await ApiConfig.instance.getBaseUrl();
       final url = Uri.parse('$baseUrl$endpoint');
@@ -115,6 +160,13 @@ class ApiService {
             body: jsonEncode(body),
           )
           .timeout(const Duration(seconds: 60));
+
+      if (response.statusCode == 401 && !retried && !endpoint.contains('/auth/')) {
+        final refreshed = await _tryRefreshToken();
+        if (refreshed) {
+          return put(endpoint, body, retried: true);
+        }
+      }
 
       return _handleResponse(response);
     } on TimeoutException {

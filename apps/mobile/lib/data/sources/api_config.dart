@@ -41,6 +41,21 @@ class ApiConfig {
     return prefs.getString(_keyAccessToken);
   }
 
+  Future<String?> getRefreshToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_keyRefreshToken);
+  }
+
+  Future<bool> hasActiveSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString(_keyAccessToken);
+    final userJson = prefs.getString(_keyUser);
+    return token != null &&
+        token.trim().isNotEmpty &&
+        userJson != null &&
+        userJson.trim().isNotEmpty;
+  }
+
   Future<void> setTokens(String accessToken, String refreshToken) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyAccessToken, accessToken);

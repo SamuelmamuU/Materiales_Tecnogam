@@ -73,14 +73,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _refreshPendingCount() async {
-    final db = LocalDatabase.instance;
-    final advances = await db.getPendingAvances();
-    final times = await db.getPendingTiemposMuertos();
-    final incidents = await db.getPendingIncidentes();
-    if (mounted) {
-      setState(() {
-        _pendingCount = advances.length + times.length + incidents.length;
-      });
+    try {
+      final db = LocalDatabase.instance;
+      final advances = await db.getPendingAvances();
+      final times = await db.getPendingTiemposMuertos();
+      final incidents = await db.getPendingIncidentes();
+      if (mounted) {
+        setState(() {
+          _pendingCount = advances.length + times.length + incidents.length;
+        });
+      }
+    } catch (_) {
+      // Ignorar si la base de datos local no está inicializada (ej. pruebas de widget)
     }
   }
 
@@ -113,6 +117,36 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _handleLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'Cerrar Sesión',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        content: const Text(
+          '¿Deseas cerrar tu sesión actual? La próxima vez que abras la app deberás ingresar tu correo y contraseña.',
+          style: TextStyle(fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFC23939),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Cerrar Sesión'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
     await ApiConfig.instance.clearAuth();
     if (mounted) {
       Navigator.of(context).pushReplacement(

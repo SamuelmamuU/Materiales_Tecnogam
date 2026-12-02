@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
+import 'data/sources/api_config.dart';
+import 'presentation/screens/dashboard_screen.dart';
 import 'presentation/screens/login_screen.dart';
 
-void main() {
-  runApp(const MyApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final hasSession = await ApiConfig.instance.hasActiveSession();
+  runApp(MyApp(isAuthenticated: hasSession));
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  final bool isAuthenticated;
+
+  const MyApp({super.key, this.isAuthenticated = false});
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +26,7 @@ class MyApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const LoginScreen(),
+      home: isAuthenticated ? const DashboardScreen() : const LoginScreen(),
     );
   }
 }
