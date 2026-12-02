@@ -474,6 +474,7 @@ export class ProjectsService {
         fechaFinEstimada: project.fechaFinEstimada,
         fechaCulminacion: project.fechaCulminacion,
         diasAlertaHito: project.diasAlertaHito,
+        personalObra: project.personalObra ?? [],
       },
       kpis: {
         totalCotizado,

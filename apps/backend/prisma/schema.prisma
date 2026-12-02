@@ -81,6 +81,7 @@ model Proyecto {
   fechaFinEstimada  DateTime  @map("fecha_fin_estimada")
   fechaCulminacion  DateTime? @map("fecha_culminacion")
   diasAlertaHito    Int?      @default(7) @map("dias_alerta_hito")
+  personalObra      Json?     @default("[]") @map("personal_obra")
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
 
@@ -218,8 +219,9 @@ model Avance {
   autorId      String   @map("autor_id")
   latitud      Float?
   longitud     Float?
-  evidenciaUrl String?  @map("evidencia_url")
-  createdAt    DateTime @default(now()) @map("created_at")
+  evidenciaUrl  String?  @map("evidencia_url")
+  colaboradores Json?    @default("[]")
+  createdAt     DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   proyecto Proyecto     @relation(fields: [proyectoId], references: [id], onDelete: Cascade)

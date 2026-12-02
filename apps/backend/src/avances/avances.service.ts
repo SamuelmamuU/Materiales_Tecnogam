@@ -23,6 +23,7 @@ export class AvancesService {
     latitud?: number;
     longitud?: number;
     evidenciaUrl?: string;
+    colaboradores?: string[];
     items: Array<{
       tipo: AvanceItemTipo;
       subtipo?: AvanceItemSubtipo;
@@ -84,6 +85,11 @@ export class AvancesService {
           latitud: dto.latitud,
           longitud: dto.longitud,
           evidenciaUrl: dto.evidenciaUrl,
+          colaboradores: Array.isArray(dto.colaboradores)
+            ? dto.colaboradores
+                .map((c) => String(c || '').trim())
+                .filter(Boolean)
+            : [],
         },
       });
 
@@ -365,6 +371,7 @@ export class AvancesService {
       cantidad?: number;
       materialManual?: string;
       subtipo?: AvanceItemSubtipo;
+      fecha?: string;
     },
     user?: { sub: string; rol: string },
   ) {
@@ -396,6 +403,24 @@ export class AvancesService {
         throw new ForbiddenException(
           'Los supervisores únicamente pueden modificar o eliminar sus propios reportes de avance.',
         );
+      }
+
+      if (dto.fecha !== undefined && dto.fecha !== '') {
+        if (!user || user.rol !== 'administrador') {
+          throw new ForbiddenException(
+            'Solo el administrador puede modificar la fecha de registro de un avance.',
+          );
+        }
+        const parsedDate = new Date(dto.fecha);
+        if (isNaN(parsedDate.getTime())) {
+          throw new BadRequestException(
+            'La fecha proporcionada no tiene un formato válido.',
+          );
+        }
+        await this.prisma.avance.update({
+          where: { id: existingItem.avanceId },
+          data: { fecha: parsedDate },
+        });
       }
 
       const oldQty = existingItem.cantidad;

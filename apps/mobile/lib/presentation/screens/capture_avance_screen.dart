@@ -74,6 +74,8 @@ class _CaptureAvanceScreenState extends State<CaptureAvanceScreen> {
   late String _activeProjectId;
   List<Map<String, dynamic>> _bomMaterials = [];
   List<Map<String, dynamic>> _catalogMaterials = [];
+  List<Map<String, String>> _projectPersonal = [];
+  final Set<String> _selectedColaboradores = {};
   bool _loadingMaterials = true;
 
   double? _latitud;
@@ -114,9 +116,10 @@ class _CaptureAvanceScreenState extends State<CaptureAvanceScreen> {
   Future<void> _loadMaterials() async {
     setState(() => _loadingMaterials = true);
     try {
-      // 1. Cargar BOM del proyecto
+      // 1. Cargar BOM y personal de obra del proyecto
       final dashboard = await ProjectService.instance.getProjectDashboard(_activeProjectId);
       List<Map<String, dynamic>> bom = [];
+      List<Map<String, String>> personalList = [];
       if (dashboard != null && dashboard['reconciliation'] is List) {
         bom = List<Map<String, dynamic>>.from(
           (dashboard['reconciliation'] as List).map((m) => {
@@ -127,6 +130,19 @@ class _CaptureAvanceScreenState extends State<CaptureAvanceScreen> {
           }),
         );
       }
+      if (dashboard != null &&
+          dashboard['proyecto'] is Map &&
+          dashboard['proyecto']['personalObra'] is List) {
+        for (final p in (dashboard['proyecto']['personalObra'] as List)) {
+          if (p is Map) {
+            final nombre = (p['nombre'] ?? '').toString().trim();
+            final rol = (p['rol'] ?? 'colaborador').toString().trim();
+            if (nombre.isNotEmpty) {
+              personalList.add({'nombre': nombre, 'rol': rol});
+            }
+          }
+        }
+      }
 
       // 2. Cargar catálogo maestro general
       final general = await ProjectService.instance.getMaterialsCatalog();
@@ -135,6 +151,7 @@ class _CaptureAvanceScreenState extends State<CaptureAvanceScreen> {
         setState(() {
           _bomMaterials = bom;
           _catalogMaterials = general;
+          _projectPersonal = personalList;
         });
       }
     } catch (_) {
@@ -300,6 +317,7 @@ class _CaptureAvanceScreenState extends State<CaptureAvanceScreen> {
       'latitud': _latitud,
       'longitud': _longitud,
       'evidencia_url': _evidenciaUrl,
+      'colaboradores_json': jsonEncode(_selectedColaboradores.toList()),
       'items_json': itemsJson,
     };
 
@@ -524,6 +542,7 @@ class _CaptureAvanceScreenState extends State<CaptureAvanceScreen> {
                     _selectedPlaneadoMaterial = null;
                     _searchController.clear();
                     _itemsList.clear();
+                    _selectedColaboradores.clear();
                   });
                   _loadMaterials();
                 },
@@ -634,6 +653,52 @@ class _CaptureAvanceScreenState extends State<CaptureAvanceScreen> {
                         ),
                       ],
                     ),
+
+                    if (_projectPersonal.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      const Divider(height: 1, color: Color(0xFFF1EFE8)),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Colaboradores que realizaron este avance (opcional)',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: _projectPersonal.map((person) {
+                          final nombre = person['nombre'] ?? '';
+                          final rol = person['rol'] == 'supervisor' ? 'Sup.' : 'Colab.';
+                          final selected = _selectedColaboradores.contains(nombre);
+                          return FilterChip(
+                            selected: selected,
+                            label: Text(
+                              '$nombre ($rol)',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: selected ? const Color(0xFF0C447C) : textSecondary,
+                              ),
+                            ),
+                            selectedColor: const Color(0xFFE6F1FB),
+                            checkmarkColor: const Color(0xFF0C447C),
+                            backgroundColor: const Color(0xFFF7F7F5),
+                            side: BorderSide(
+                              color: selected ? const Color(0xFF0C447C) : const Color(0xFFE3E1D9),
+                            ),
+                            onSelected: (isSelected) {
+                              setState(() {
+                                if (isSelected) {
+                                  _selectedColaboradores.add(nombre);
+                                } else {
+                                  _selectedColaboradores.remove(nombre);
+                                }
+                              });
+                            },
+                          );
+                        }).toList(),
+                      ),
+                    ],
                   ],
                 ),
               ),

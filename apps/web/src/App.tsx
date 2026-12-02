@@ -202,7 +202,16 @@ interface ProjectBrief {
   fechaFinEstimada: string;
   fechaCulminacion?: string | null;
   diasAlertaHito?: number | null;
+  personalObra?: Array<{ nombre: string; rol: 'colaborador' | 'supervisor' }>;
 }
+
+const toDateTimeLocalValue = (isoStr?: string | null): string => {
+  if (!isoStr) return '';
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
 
 function formatDateOnly(dateStr?: string | null): string {
   if (!dateStr) return '';
@@ -296,6 +305,7 @@ interface AvanceRecord {
   latitud?: number;
   longitud?: number;
   evidenciaUrl?: string;
+  colaboradores?: string[];
   autor: {
     nombre: string;
     email: string;
@@ -456,7 +466,9 @@ function Dashboard() {
     materialManual: string;
     cantidad: number;
     subtipo: 'retrabajo' | 'extra' | 'modificacion';
+    fecha?: string;
   } | null>(null);
+  const [selectedAvanceColaboradores, setSelectedAvanceColaboradores] = useState<string[]>([]);
 
   // Estados para gestión de BOM de materiales en admin
   const [selectedBOMMaterialId, setSelectedBOMMaterialId] = useState('');
@@ -512,7 +524,10 @@ function Dashboard() {
     fechaFinEstimada: '',
     fechaCulminacion: '',
     diasAlertaHito: 7,
+    personalObra: [] as Array<{ nombre: string; rol: 'colaborador' | 'supervisor' }>,
   });
+  const [newPersonalNombre, setNewPersonalNombre] = useState('');
+  const [newPersonalRol, setNewPersonalRol] = useState<'colaborador' | 'supervisor'>('colaborador');
   const [uploadingLogo, setUploadingLogo] = useState(false);
 
   const [showUserModal, setShowUserModal] = useState(false);
@@ -775,7 +790,10 @@ function Dashboard() {
       fechaFinEstimada: proj.fechaFinEstimada ? proj.fechaFinEstimada.split('T')[0] : '',
       fechaCulminacion: proj.fechaCulminacion ? proj.fechaCulminacion.split('T')[0] : '',
       diasAlertaHito: proj.diasAlertaHito || 7,
+      personalObra: Array.isArray(proj.personalObra) ? proj.personalObra : [],
     });
+    setNewPersonalNombre('');
+    setNewPersonalRol('colaborador');
     setShowProjectModal(true);
   };
 
@@ -792,7 +810,10 @@ function Dashboard() {
       fechaFinEstimada: '',
       fechaCulminacion: '',
       diasAlertaHito: 7,
+      personalObra: [],
     });
+    setNewPersonalNombre('');
+    setNewPersonalRol('colaborador');
     setShowProjectModal(true);
   };
 
@@ -894,6 +915,7 @@ function Dashboard() {
         fechaFinEstimada: parseDateToIso(projectForm.fechaFinEstimada) || new Date().toISOString(),
         fechaCulminacion: parseDateToIso(projectForm.fechaCulminacion),
         diasAlertaHito: Number(projectForm.diasAlertaHito) || 7,
+        personalObra: projectForm.personalObra,
       };
 
       const response = await fetch(url, {
@@ -931,6 +953,7 @@ function Dashboard() {
         fechaFinEstimada: '',
         fechaCulminacion: '',
         diasAlertaHito: 7,
+        personalObra: [],
       });
 
       await fetchProjects();
@@ -1283,6 +1306,7 @@ function Dashboard() {
           latitud: avanceForm.latitud ? parseFloat(avanceForm.latitud) : null,
           longitud: avanceForm.longitud ? parseFloat(avanceForm.longitud) : null,
           evidenciaUrl: finalEvidenciaUrl || null,
+          colaboradores: selectedAvanceColaboradores,
           items: avanceItemsList.map((it) => ({
             tipo: it.tipo,
             subtipo: it.tipo === 'no_planeado' ? it.subtipo : undefined,
@@ -1307,6 +1331,7 @@ function Dashboard() {
         evidenciaUrl: '',
       });
       setSelectedEvidenciaFile(null);
+      setSelectedAvanceColaboradores([]);
       setAvanceItemsList([]);
       setAvanceSearchQuery('');
 
@@ -1498,6 +1523,18 @@ function Dashboard() {
       return;
     }
     try {
+      const payload: Record<string, any> = {
+        cantidad: Number(editingAvanceItem.cantidad),
+        materialManual: editingAvanceItem.materialManual,
+        subtipo: editingAvanceItem.subtipo,
+      };
+      if (isAdmin && editingAvanceItem.fecha) {
+        const parsedFecha = new Date(editingAvanceItem.fecha);
+        if (!isNaN(parsedFecha.getTime())) {
+          payload.fecha = parsedFecha.toISOString();
+        }
+      }
+
       const token = localStorage.getItem('accessToken');
       let response = await fetch(`${API_URL}/avances/items/${editingAvanceItem.id}`, {
         method: 'PUT',
@@ -1505,11 +1542,7 @@ function Dashboard() {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          cantidad: Number(editingAvanceItem.cantidad),
-          materialManual: editingAvanceItem.materialManual,
-          subtipo: editingAvanceItem.subtipo,
-        }),
+        body: JSON.stringify(payload),
       });
       if (!response.ok && selectedProjectId) {
         response = await fetch(
@@ -4276,7 +4309,7 @@ function Dashboard() {
                                 <span className="font-bold text-[#1C1C1A] text-sm">
                                   {av.frente}
                                 </span>
-                                <div className="flex gap-3 text-[10px] text-[#5F5E5A] font-medium">
+                                <div className="flex flex-wrap gap-3 text-[10px] text-[#5F5E5A] font-medium">
                                   <span className="flex items-center gap-1">
                                     <User className="w-3 h-3 text-[#8B8A84]" /> {av.autor.nombre}
                                   </span>
@@ -4289,6 +4322,21 @@ function Dashboard() {
                                     })}
                                   </span>
                                 </div>
+                                {Array.isArray(av.colaboradores) && av.colaboradores.length > 0 && (
+                                  <div className="flex flex-wrap items-center gap-1 pt-1">
+                                    <span className="text-[10px] font-semibold text-[#5F5E5A]">
+                                      Colaboradores:
+                                    </span>
+                                    {av.colaboradores.map((col, idx) => (
+                                      <span
+                                        key={`${col}-${idx}`}
+                                        className="px-2 py-0.5 rounded-full bg-[#E6F1FB] text-[#0C447C] text-[9px] font-bold"
+                                      >
+                                        {col}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
 
                               <div className="flex items-center gap-2">
@@ -4368,17 +4416,18 @@ function Dashboard() {
                                         <button
                                           type="button"
                                           title="Modificar registro de material extra"
-                                          onClick={() =>
-                                            setEditingAvanceItem({
-                                              id: item.id,
-                                              materialManual:
-                                                item.materialManual ||
-                                                item.material?.descripcion ||
-                                                '',
-                                              cantidad: item.cantidad,
-                                              subtipo: item.subtipo || 'extra',
-                                            })
-                                          }
+                                            onClick={() =>
+                                              setEditingAvanceItem({
+                                                id: item.id,
+                                                materialManual:
+                                                  item.materialManual ||
+                                                  item.material?.descripcion ||
+                                                  '',
+                                                cantidad: item.cantidad,
+                                                subtipo: item.subtipo || 'extra',
+                                                fecha: toDateTimeLocalValue(av.fecha),
+                                              })
+                                            }
                                           className="p-1 text-[#0C447C] hover:bg-[#E6F1FB] rounded cursor-pointer transition-colors"
                                         >
                                           <Edit className="w-3.5 h-3.5" />
@@ -5005,6 +5054,126 @@ function Dashboard() {
                 </div>
               </div>
 
+              {/* Personal en Obra (Colaboradores y Supervisores sin cuenta obligatoria) */}
+              <div className="p-3.5 bg-[#F7F7F5] border border-[#E3E1D9] rounded-xl space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#1C1C1A]">
+                    Personal en Obra (Colaboradores y Supervisores)
+                  </label>
+                  <p className="text-[10px] text-[#5F5E5A]">
+                    Lista de colaboradores y supervisores del proyecto (no requiere cuenta en el
+                    sistema). El supervisor podrá seleccionarlos al reportar avances.
+                  </p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    placeholder="Nombre completo del colaborador o supervisor"
+                    value={newPersonalNombre}
+                    onChange={(e) => setNewPersonalNombre(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const trimmed = newPersonalNombre.trim();
+                        if (!trimmed) return;
+                        if (
+                          projectForm.personalObra.some(
+                            (p) => p.nombre.toLowerCase() === trimmed.toLowerCase(),
+                          )
+                        ) {
+                          return;
+                        }
+                        setProjectForm({
+                          ...projectForm,
+                          personalObra: [
+                            ...projectForm.personalObra,
+                            { nombre: trimmed, rol: newPersonalRol },
+                          ],
+                        });
+                        setNewPersonalNombre('');
+                      }
+                    }}
+                    className="flex-1 h-9 px-3 bg-white border border-[#C9C7BD] rounded-lg text-xs"
+                  />
+                  <select
+                    value={newPersonalRol}
+                    onChange={(e) =>
+                      setNewPersonalRol(e.target.value as 'colaborador' | 'supervisor')
+                    }
+                    className="h-9 px-2.5 bg-white border border-[#C9C7BD] rounded-lg text-xs font-semibold cursor-pointer"
+                  >
+                    <option value="colaborador">Colaborador</option>
+                    <option value="supervisor">Supervisor</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const trimmed = newPersonalNombre.trim();
+                      if (!trimmed) return;
+                      if (
+                        projectForm.personalObra.some(
+                          (p) => p.nombre.toLowerCase() === trimmed.toLowerCase(),
+                        )
+                      ) {
+                        return;
+                      }
+                      setProjectForm({
+                        ...projectForm,
+                        personalObra: [
+                          ...projectForm.personalObra,
+                          { nombre: trimmed, rol: newPersonalRol },
+                        ],
+                      });
+                      setNewPersonalNombre('');
+                    }}
+                    className="h-9 px-3.5 bg-[#0C447C] hover:bg-[#093561] text-white text-xs font-bold rounded-lg cursor-pointer flex items-center justify-center gap-1 shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Agregar
+                  </button>
+                </div>
+
+                {projectForm.personalObra.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {projectForm.personalObra.map((person, idx) => (
+                      <span
+                        key={`${person.nombre}-${idx}`}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                          person.rol === 'supervisor'
+                            ? 'bg-[#FFF3E0] text-[#8C3B00] border-[#E6D2B5]'
+                            : 'bg-[#E6F1FB] text-[#0C447C] border-[#B6D4F0]'
+                        }`}
+                      >
+                        <span>
+                          {person.nombre}{' '}
+                          <span className="opacity-75 text-[10px]">
+                            ({person.rol === 'supervisor' ? 'Supervisor' : 'Colaborador'})
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setProjectForm({
+                              ...projectForm,
+                              personalObra: projectForm.personalObra.filter((_, i) => i !== idx),
+                            })
+                          }
+                          className="hover:text-red-600 cursor-pointer"
+                          title="Quitar de la lista"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[10px] text-[#8B8A84] italic">
+                    Aún no se han agregado colaboradores o supervisores a la lista del proyecto.
+                  </p>
+                )}
+              </div>
+
               <div className="pt-2 flex justify-end gap-3 border-t border-[#E3E1D9]">
                 <button
                   type="button"
@@ -5226,6 +5395,28 @@ function Dashboard() {
                 />
               </div>
 
+              {isAdmin && editingAvanceItem.fecha !== undefined && (
+                <div>
+                  <label className="block text-[10px] font-semibold text-[#0C447C] mb-1">
+                    Fecha y Hora de Registro (Solo Administrador)
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={editingAvanceItem.fecha}
+                    onChange={(e) =>
+                      setEditingAvanceItem({
+                        ...editingAvanceItem,
+                        fecha: e.target.value,
+                      })
+                    }
+                    className="w-full h-9 px-3 bg-[#F7F9FC] border border-[#0C447C]/40 rounded-lg text-xs font-medium text-[#1C1C1A]"
+                  />
+                  <span className="text-[10px] text-[#5F5E5A] block mt-1">
+                    Modifica la fecha efectiva de este reporte en bitácora y curva de avance.
+                  </span>
+                </div>
+              )}
+
               <div className="flex justify-end gap-2 pt-3 border-t border-[#E3E1D9]">
                 <button
                   type="button"
@@ -5264,6 +5455,7 @@ function Dashboard() {
                   setShowAvanceModal(false);
                   setAvanceItemsList([]);
                   setAvanceSearchQuery('');
+                  setSelectedAvanceColaboradores([]);
                 }}
                 className="text-[#5F5E5A] hover:text-[#1C1C1A] cursor-pointer"
               >
@@ -5351,6 +5543,45 @@ function Dashboard() {
                   />
                 </div>
               </div>
+
+              {/* Colaboradores que ejecutaron el avance */}
+              {Array.isArray(dashboardData?.proyecto?.personalObra) &&
+                dashboardData.proyecto.personalObra.length > 0 && (
+                  <div className="p-3 bg-[#F7F7F5] border border-[#E3E1D9] rounded-xl space-y-2">
+                    <label className="block text-xs font-bold text-[#1C1C1A]">
+                      Colaboradores que realizaron este avance (opcional)
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {dashboardData.proyecto.personalObra.map((person, idx) => {
+                        const isSelected = selectedAvanceColaboradores.includes(person.nombre);
+                        return (
+                          <button
+                            key={`${person.nombre}-${idx}`}
+                            type="button"
+                            onClick={() => {
+                              setSelectedAvanceColaboradores((prev) =>
+                                prev.includes(person.nombre)
+                                  ? prev.filter((n) => n !== person.nombre)
+                                  : [...prev, person.nombre],
+                              );
+                            }}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
+                              isSelected
+                                ? 'bg-[#0C447C] text-white border-[#0C447C] shadow-2xs'
+                                : 'bg-white text-[#5F5E5A] border-[#C9C7BD] hover:border-[#1C1C1A]'
+                            }`}
+                          >
+                            {isSelected ? '✓ ' : ''}
+                            {person.nombre}{' '}
+                            <span className="opacity-75 text-[10px]">
+                              ({person.rol === 'supervisor' ? 'Sup.' : 'Colab.'})
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
               {/* Secciones de Carga */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-3 border-t border-[#E3E1D9]">
@@ -5676,6 +5907,7 @@ function Dashboard() {
                     setShowAvanceModal(false);
                     setAvanceItemsList([]);
                     setAvanceSearchQuery('');
+                    setSelectedAvanceColaboradores([]);
                   }}
                   className="h-10 px-4 border border-[#C9C7BD] text-[#1C1C1A] hover:bg-[#F7F7F5] text-xs font-bold rounded-xl cursor-pointer"
                 >

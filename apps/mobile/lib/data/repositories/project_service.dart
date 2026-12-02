@@ -10,6 +10,7 @@ class ProjectItem {
   final String? liderCliente;
   final String? telefonoLiderCliente;
   final String? liderTecnogam;
+  final List<Map<String, String>> personalObra;
 
   ProjectItem({
     required this.id,
@@ -19,9 +20,24 @@ class ProjectItem {
     this.liderCliente,
     this.telefonoLiderCliente,
     this.liderTecnogam,
+    this.personalObra = const [],
   });
 
   factory ProjectItem.fromJson(Map<String, dynamic> json) {
+    final rawPersonal = json['personalObra'];
+    final parsedPersonal = <Map<String, String>>[];
+    if (rawPersonal is List) {
+      for (final item in rawPersonal) {
+        if (item is Map) {
+          final nombre = (item['nombre'] ?? '').toString().trim();
+          final rol = (item['rol'] ?? 'colaborador').toString().trim();
+          if (nombre.isNotEmpty) {
+            parsedPersonal.add({'nombre': nombre, 'rol': rol});
+          }
+        }
+      }
+    }
+
     return ProjectItem(
       id: json['id'] ?? '',
       nombre: json['nombre'] ?? 'Sin Nombre',
@@ -30,6 +46,7 @@ class ProjectItem {
       liderCliente: json['liderCliente'],
       telefonoLiderCliente: json['telefonoLiderCliente'],
       liderTecnogam: json['liderTecnogam'],
+      personalObra: parsedPersonal,
     );
   }
 
@@ -41,6 +58,7 @@ class ProjectItem {
     'liderCliente': liderCliente,
     'telefonoLiderCliente': telefonoLiderCliente,
     'liderTecnogam': liderTecnogam,
+    'personalObra': personalObra,
   };
 }
 

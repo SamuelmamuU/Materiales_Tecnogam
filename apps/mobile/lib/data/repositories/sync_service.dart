@@ -130,6 +130,16 @@ class SyncService {
         }
       }
 
+      List<String> colaboradores = [];
+      if (row['colaboradores_json'] != null) {
+        try {
+          final decoded = jsonDecode(row['colaboradores_json']);
+          if (decoded is List) {
+            colaboradores = decoded.map((e) => e.toString()).where((e) => e.trim().isNotEmpty).toList();
+          }
+        } catch (_) {}
+      }
+
       final response = await http.post(
         url,
         headers: {
@@ -144,6 +154,7 @@ class SyncService {
           'latitud': row['latitud'],
           'longitud': row['longitud'],
           'evidenciaUrl': evidenceUrl,
+          'colaboradores': colaboradores,
           'items': items,
         }),
       );

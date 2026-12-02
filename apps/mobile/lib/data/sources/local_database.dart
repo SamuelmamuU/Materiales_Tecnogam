@@ -20,9 +20,16 @@ class LocalDatabase {
 
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _createDB,
+      onUpgrade: _onUpgrade,
     );
+  }
+
+  Future _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute('ALTER TABLE avances_pendientes ADD COLUMN colaboradores_json TEXT');
+    }
   }
 
   Future _createDB(Database db, int version) async {
@@ -36,6 +43,7 @@ class LocalDatabase {
         latitud REAL,
         longitud REAL,
         evidencia_url TEXT,
+        colaboradores_json TEXT,
         items_json TEXT NOT NULL
       )
     ''');

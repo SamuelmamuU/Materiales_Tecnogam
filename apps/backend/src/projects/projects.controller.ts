@@ -72,6 +72,15 @@ class CreateProjectDto {
 
   @ApiProperty({ example: 7, required: false, default: 7 })
   diasAlertaHito?: number;
+
+  @ApiProperty({
+    example: [
+      { nombre: 'Juan Pérez', rol: 'colaborador' },
+      { nombre: 'Carlos Ruiz', rol: 'supervisor' },
+    ],
+    required: false,
+  })
+  personalObra?: Array<{ nombre: string; rol: string }>;
 }
 
 class UpdateProjectDto {
@@ -120,6 +129,12 @@ class UpdateProjectDto {
 
   @ApiProperty({ example: 7, required: false })
   diasAlertaHito?: number;
+
+  @ApiProperty({
+    example: [{ nombre: 'Juan Pérez', rol: 'colaborador' }],
+    required: false,
+  })
+  personalObra?: Array<{ nombre: string; rol: string }>;
 }
 
 class AssignMemberDto {
@@ -204,6 +219,9 @@ class UpdateAvanceItemDto {
 
   @ApiProperty({ enum: AvanceItemSubtipo, required: false })
   subtipo?: AvanceItemSubtipo;
+
+  @ApiProperty({ example: '2026-12-01T14:30:00Z', required: false })
+  fecha?: string;
 }
 
 class UpdateMaterialExtraDto {
@@ -242,6 +260,15 @@ export class ProjectsController {
   @ApiOperation({ summary: 'Crear un nuevo proyecto (Solo Administrador)' })
   @ApiResponse({ status: 201, description: 'Proyecto creado con éxito.' })
   async createProject(@Body() dto: CreateProjectDto) {
+    const sanitizedPersonal = Array.isArray(dto.personalObra)
+      ? dto.personalObra
+          .map((p) => ({
+            nombre: String(p?.nombre || '').trim(),
+            rol: p?.rol === 'supervisor' ? 'supervisor' : 'colaborador',
+          }))
+          .filter((p) => p.nombre.length > 0)
+      : [];
+
     return this.projectsService.create({
       nombre: dto.nombre,
       cliente: dto.cliente,
@@ -256,6 +283,7 @@ export class ProjectsController {
         : null,
       diasAlertaHito:
         dto.diasAlertaHito !== undefined ? Number(dto.diasAlertaHito) : 7,
+      personalObra: sanitizedPersonal,
     });
   }
 
@@ -291,6 +319,16 @@ export class ProjectsController {
     }
     if (dto.diasAlertaHito !== undefined) {
       updateData.diasAlertaHito = Number(dto.diasAlertaHito);
+    }
+    if (dto.personalObra !== undefined) {
+      updateData.personalObra = Array.isArray(dto.personalObra)
+        ? dto.personalObra
+            .map((p) => ({
+              nombre: String(p?.nombre || '').trim(),
+              rol: p?.rol === 'supervisor' ? 'supervisor' : 'colaborador',
+            }))
+            .filter((p) => p.nombre.length > 0)
+        : [];
     }
     return this.projectsService.update(projectId, updateData);
   }

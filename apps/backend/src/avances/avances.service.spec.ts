@@ -5,6 +5,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AvancesService } from './avances.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { ForbiddenException } from '@nestjs/common';
 
 describe('AvancesService', () => {
   let service: AvancesService;
@@ -17,6 +18,7 @@ describe('AvancesService', () => {
     avance: {
       findUnique: jest.fn(),
       create: jest.fn(),
+      update: jest.fn(),
       delete: jest.fn(),
     },
     avanceItem: {
@@ -128,12 +130,47 @@ describe('AvancesService', () => {
       expect(mockPrisma.materialCapturado.create).toHaveBeenCalled();
       expect(result).toEqual({ status: 'created', id: 'new-id' });
     });
+
+    it('debería almacenar el listado de colaboradores al crear un avance', async () => {
+      mockPrisma.avance.findUnique.mockResolvedValue(null);
+      mockPrisma.$transaction.mockImplementation(async (callback) => {
+        return callback(mockPrisma);
+      });
+      mockPrisma.avance.create.mockResolvedValue({ id: 'new-colab-id' });
+      mockPrisma.avanceItem.create.mockResolvedValue({ id: 'item-c1' });
+
+      const result = await service.createAvance({
+        id: 'new-colab-id',
+        proyectoId: 'proj-1',
+        fecha: '2026-12-01T10:00:00Z',
+        frente: 'Frente Norte',
+        autorId: 'user-1',
+        colaboradores: ['Juan Pérez', 'Carlos Ruiz'],
+        items: [
+          {
+            tipo: 'planeado',
+            materialId: 'mat-1',
+            cantidad: 5,
+          },
+        ],
+      });
+
+      expect(mockPrisma.avance.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            colaboradores: ['Juan Pérez', 'Carlos Ruiz'],
+          }),
+        }),
+      );
+      expect(result).toEqual({ status: 'created', id: 'new-colab-id' });
+    });
   });
 
   describe('updateAvanceItem y deleteAvanceItem (Modificar / Eliminar Materiales Extras)', () => {
     it('debería modificar un item de avance y sincronizar el material extra', async () => {
       mockPrisma.avanceItem.findUnique.mockResolvedValue({
         id: 'item-1',
+        avanceId: 'av-1',
         cantidad: 5,
         materialManual: 'Soporte viejo',
         avance: { proyectoId: 'proj-1' },
@@ -172,6 +209,47 @@ describe('AvancesService', () => {
         },
       });
       expect(updated.cantidad).toEqual(10);
+    });
+
+    it('debería PERMITIR al administrador modificar la fecha de registro de un avance', async () => {
+      mockPrisma.avanceItem.findUnique.mockResolvedValue({
+        id: 'item-1',
+        avanceId: 'av-1',
+        cantidad: 5,
+        avance: { proyectoId: 'proj-1', autorId: 'sup-1' },
+      });
+      mockPrisma.avanceItem.update.mockResolvedValue({
+        id: 'item-1',
+        cantidad: 5,
+      });
+
+      await service.updateAvanceItem(
+        'item-1',
+        { cantidad: 5, fecha: '2026-11-28T15:30:00.000Z' },
+        { sub: 'admin-1', rol: 'administrador' },
+      );
+
+      expect(mockPrisma.avance.update).toHaveBeenCalledWith({
+        where: { id: 'av-1' },
+        data: { fecha: new Date('2026-11-28T15:30:00.000Z') },
+      });
+    });
+
+    it('debería RECHAZAR con ForbiddenException si un supervisor intenta modificar la fecha de registro', async () => {
+      mockPrisma.avanceItem.findUnique.mockResolvedValue({
+        id: 'item-1',
+        avanceId: 'av-1',
+        cantidad: 5,
+        avance: { proyectoId: 'proj-1', autorId: 'sup-1' },
+      });
+
+      await expect(
+        service.updateAvanceItem(
+          'item-1',
+          { cantidad: 5, fecha: '2026-11-28T15:30:00.000Z' },
+          { sub: 'sup-1', rol: 'supervisor' },
+        ),
+      ).rejects.toThrow(ForbiddenException);
     });
 
     it('debería eliminar un item de avance de material extra y eliminar avance si queda vacío', async () => {

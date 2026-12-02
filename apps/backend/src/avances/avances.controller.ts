@@ -59,6 +59,13 @@ class UpdateAvanceItemDto {
 
   @ApiProperty({ enum: AvanceItemSubtipo, required: false })
   subtipo?: AvanceItemSubtipo;
+
+  @ApiProperty({
+    example: '2026-12-01T14:30:00Z',
+    required: false,
+    description: 'Fecha de registro (solo Administrador)',
+  })
+  fecha?: string;
 }
 
 class UpdateMaterialExtraDto {
@@ -114,6 +121,13 @@ class CreateAvanceDto {
     description: 'URL de evidencia',
   })
   evidenciaUrl?: string;
+
+  @ApiProperty({
+    required: false,
+    example: ['Juan Pérez', 'Carlos Ruiz'],
+    description: 'Listado de colaboradores que ejecutaron el avance',
+  })
+  colaboradores?: string[];
 
   @ApiProperty({ type: [AvanceItemDto] })
   items!: AvanceItemDto[];
