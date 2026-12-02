@@ -85,6 +85,20 @@ export class MediaService implements OnModuleInit {
     }
   }
 
+  private resolveImageMimeType(extension: string, originalMime?: string): string {
+    if (originalMime && originalMime.toLowerCase().startsWith('image/')) {
+      return originalMime;
+    }
+    const mimeByExt: Record<string, string> = {
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      png: 'image/png',
+      gif: 'image/gif',
+      webp: 'image/webp',
+    };
+    return mimeByExt[extension.toLowerCase()] || 'image/jpeg';
+  }
+
   async uploadFile(
     file: Express.Multer.File,
   ): Promise<{ url: string; key: string }> {
@@ -102,6 +116,10 @@ export class MediaService implements OnModuleInit {
     }
 
     const key = `${randomUUID()}.${extension}`;
+    const resolvedMimeType = this.resolveImageMimeType(
+      extension,
+      file.mimetype,
+    );
 
     try {
       await this.s3Client.send(
@@ -109,7 +127,7 @@ export class MediaService implements OnModuleInit {
           Bucket: this.bucketName,
           Key: key,
           Body: file.buffer,
-          ContentType: file.mimetype,
+          ContentType: resolvedMimeType,
         }),
       );
 
@@ -127,7 +145,7 @@ export class MediaService implements OnModuleInit {
       // Fallback: Retorna un Data URI en Base64.
       // Es 100% compatible con navegadores, apps móviles y la base de datos PostgreSQL.
       const base64 = file.buffer.toString('base64');
-      const url = `data:${file.mimetype};base64,${base64}`;
+      const url = `data:${resolvedMimeType};base64,${base64}`;
       return { url, key };
     }
   }

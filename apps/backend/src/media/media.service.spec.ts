@@ -73,5 +73,28 @@ describe('MediaService', () => {
       expect(result.url).toContain('.png');
       expect(PutObjectCommand).toHaveBeenCalled();
     });
+
+    it('debería deducir image/jpeg cuando llega mimetype application/octet-stream (tanto en S3 como en fallback Base64)', async () => {
+      const mockFile = {
+        originalname: 'foto_celular.jpg',
+        mimetype: 'application/octet-stream',
+        buffer: Buffer.from('mock jpeg bytes'),
+      } as Express.Multer.File;
+
+      await service.uploadFile(mockFile);
+      expect(PutObjectCommand).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ContentType: 'image/jpeg',
+        }),
+      );
+
+      // Simular fallo de MinIO para validar fallback Base64
+      ((service as any).s3Client.send as jest.Mock).mockRejectedValueOnce(
+        new Error('Connection refused'),
+      );
+
+      const fallbackRes = await service.uploadFile(mockFile);
+      expect(fallbackRes.url).toMatch(/^data:image\/jpeg;base64,/);
+    });
   });
 });

@@ -39,7 +39,69 @@ import {
   Zap,
   GitBranch,
   Lightbulb,
+  Download,
 } from 'lucide-react';
+
+const normalizeEvidenceImageUrl = (url?: string | null): string => {
+  if (!url) return '';
+  if (url.startsWith('data:application/octet-stream;base64,')) {
+    const base64Payload = url.slice('data:application/octet-stream;base64,'.length);
+    let mime = 'image/jpeg';
+    if (base64Payload.startsWith('iVBOR')) mime = 'image/png';
+    else if (base64Payload.startsWith('R0lGOD')) mime = 'image/gif';
+    else if (base64Payload.startsWith('UklGR')) mime = 'image/webp';
+    return `data:${mime};base64,${base64Payload}`;
+  }
+  return url;
+};
+
+const getExtensionFromImageUrl = (normalizedUrl: string): string => {
+  if (normalizedUrl.startsWith('data:image/png')) return 'png';
+  if (normalizedUrl.startsWith('data:image/gif')) return 'gif';
+  if (normalizedUrl.startsWith('data:image/webp')) return 'webp';
+  const match = normalizedUrl.match(/\.([a-zA-Z0-9]+)(?:$|\?)/);
+  if (match && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(match[1].toLowerCase())) {
+    return match[1].toLowerCase();
+  }
+  return 'jpg';
+};
+
+const downloadEvidenceImage = async (rawUrl: string, filenameBase: string) => {
+  const normalizedUrl = normalizeEvidenceImageUrl(rawUrl);
+  if (!normalizedUrl) return;
+  const ext = getExtensionFromImageUrl(normalizedUrl);
+  const safeName = (filenameBase || 'evidencia').replace(/[^a-zA-Z0-9_-]/g, '_');
+
+  try {
+    let blob: Blob;
+    if (normalizedUrl.startsWith('data:')) {
+      const [header, base64Data] = normalizedUrl.split(',');
+      const mimeMatch = header.match(/data:([^;]+);base64/);
+      const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+      const byteCharacters = atob(base64Data);
+      const byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+      }
+      blob = new Blob([new Uint8Array(byteNumbers)], { type: mime });
+    } else {
+      const response = await fetch(normalizedUrl);
+      if (!response.ok) throw new Error('Error al descargar imagen');
+      blob = await response.blob();
+    }
+
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = `${safeName}.${ext}`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  } catch {
+    window.open(normalizedUrl, '_blank', 'noreferrer');
+  }
+};
 
 // Componente simple para proteger rutas privadas
 function PrivateRoute({ children }: { children: React.ReactElement }) {
@@ -454,6 +516,12 @@ function Dashboard() {
   const [uploadingLogo, setUploadingLogo] = useState(false);
 
   const [showUserModal, setShowUserModal] = useState(false);
+  const [previewEvidence, setPreviewEvidence] = useState<{
+    url: string;
+    title: string;
+    subtitle?: string;
+    filename: string;
+  } | null>(null);
   const [editingUser, setEditingUser] = useState<UserDetail | null>(null);
   const [showUserPassword, setShowUserPassword] = useState(false);
   const [userForm, setUserForm] = useState({
@@ -4230,14 +4298,35 @@ function Dashboard() {
                                   </span>
                                 )}
                                 {av.evidenciaUrl && (
-                                  <a
-                                    href={av.evidenciaUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1 h-6 px-2.5 bg-[#EAF3DE] text-[#27500A] rounded text-[9px] font-bold hover:bg-[#D5EAC3] transition-colors"
-                                  >
-                                    <Camera className="w-2.5 h-2.5" /> Ver Evidencia
-                                  </a>
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setPreviewEvidence({
+                                          url: normalizeEvidenceImageUrl(av.evidenciaUrl),
+                                          title: `Evidencia de Avance — ${av.frente || 'Obra'}`,
+                                          subtitle: new Date(av.fecha).toLocaleString(),
+                                          filename: `evidencia_avance_${av.id.slice(0, 8)}`,
+                                        })
+                                      }
+                                      className="inline-flex items-center gap-1 h-6 px-2.5 bg-[#EAF3DE] text-[#27500A] rounded text-[9px] font-bold hover:bg-[#D5EAC3] transition-colors cursor-pointer"
+                                    >
+                                      <Camera className="w-2.5 h-2.5" /> Ver Evidencia
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        downloadEvidenceImage(
+                                          av.evidenciaUrl!,
+                                          `evidencia_avance_${av.id.slice(0, 8)}`,
+                                        )
+                                      }
+                                      title="Descargar imagen de evidencia"
+                                      className="inline-flex items-center gap-1 h-6 px-2 bg-white border border-[#C9C7BD] text-[#1C1C1A] rounded text-[9px] font-bold hover:bg-[#F7F7F5] transition-colors cursor-pointer"
+                                    >
+                                      <Download className="w-2.5 h-2.5" /> Descargar
+                                    </button>
+                                  </div>
                                 )}
                               </div>
                             </div>
@@ -4501,17 +4590,58 @@ function Dashboard() {
                             )}
                           </div>
 
-                          <div className="flex items-center gap-3 w-full md:w-auto justify-end">
+                          <div className="flex items-center gap-3 w-full md:w-auto justify-end flex-wrap">
                             {inc.evidenciaUrl && (
-                              <a
-                                href={inc.evidenciaUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="flex items-center gap-1.5 h-8 px-3 border border-[#C9C7BD] hover:bg-white rounded-lg text-xs font-bold text-[#1C1C1A]"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                                Ver Foto
-                              </a>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPreviewEvidence({
+                                      url: normalizeEvidenceImageUrl(inc.evidenciaUrl),
+                                      title: `Evidencia de Incidente (${inc.categoria})`,
+                                      subtitle: `${new Date(inc.fecha).toLocaleDateString()} — ${inc.descripcion}`,
+                                      filename: `incidente_${inc.id.slice(0, 8)}`,
+                                    })
+                                  }
+                                  className="w-12 h-12 rounded-lg overflow-hidden border border-[#C9C7BD] hover:border-[#1C1C1A] transition-all shrink-0 cursor-pointer bg-white shadow-2xs"
+                                  title="Ampliar fotografía de prueba"
+                                >
+                                  <img
+                                    src={normalizeEvidenceImageUrl(inc.evidenciaUrl)}
+                                    alt="Evidencia de incidente"
+                                    className="w-full h-full object-cover"
+                                  />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPreviewEvidence({
+                                      url: normalizeEvidenceImageUrl(inc.evidenciaUrl),
+                                      title: `Evidencia de Incidente (${inc.categoria})`,
+                                      subtitle: `${new Date(inc.fecha).toLocaleDateString()} — ${inc.descripcion}`,
+                                      filename: `incidente_${inc.id.slice(0, 8)}`,
+                                    })
+                                  }
+                                  className="flex items-center gap-1.5 h-8 px-3 border border-[#C9C7BD] bg-white hover:bg-[#F7F7F5] rounded-lg text-xs font-bold text-[#1C1C1A] cursor-pointer transition-colors"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                  Ver Foto
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    downloadEvidenceImage(
+                                      inc.evidenciaUrl!,
+                                      `incidente_${inc.id.slice(0, 8)}`,
+                                    )
+                                  }
+                                  className="flex items-center gap-1.5 h-8 px-3 border border-[#C9C7BD] bg-white hover:bg-[#F7F7F5] rounded-lg text-xs font-bold text-[#0C447C] cursor-pointer transition-colors"
+                                  title="Descargar fotografía"
+                                >
+                                  <Download className="w-3.5 h-3.5" />
+                                  Descargar
+                                </button>
+                              </div>
                             )}
 
                             {isOpen ? (
@@ -5564,6 +5694,68 @@ function Dashboard() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL VISOR DE EVIDENCIA FOTOGRÁFICA (LIGHTBOX) */}
+      {previewEvidence && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
+          onClick={() => setPreviewEvidence(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-3xl w-full p-5 shadow-2xl space-y-4 border border-[#E3E1D9]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-start gap-4 pb-3 border-b border-[#E3E1D9]">
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-[#1C1C1A] truncate">
+                  {previewEvidence.title}
+                </h3>
+                {previewEvidence.subtitle && (
+                  <p className="text-xs text-[#5F5E5A] mt-0.5 line-clamp-2">
+                    {previewEvidence.subtitle}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewEvidence(null)}
+                className="p-1.5 text-[#5F5E5A] hover:text-[#1C1C1A] hover:bg-[#F7F7F5] rounded-lg cursor-pointer shrink-0"
+                title="Cerrar visor"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="bg-[#F7F7F5] border border-[#E3E1D9] rounded-xl p-2 flex items-center justify-center min-h-[260px]">
+              <img
+                src={previewEvidence.url}
+                alt={previewEvidence.title}
+                className="max-h-[70vh] max-w-full object-contain rounded-lg"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#E3E1D9]">
+              <button
+                type="button"
+                onClick={() =>
+                  downloadEvidenceImage(previewEvidence.url, previewEvidence.filename)
+                }
+                className="flex items-center gap-1.5 h-9 px-4 bg-[#0C447C] hover:bg-[#08325C] text-white rounded-xl text-xs font-bold cursor-pointer transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Descargar Imagen
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewEvidence(null)}
+                className="h-9 px-4 border border-[#C9C7BD] text-[#1C1C1A] hover:bg-[#F7F7F5] rounded-xl text-xs font-bold cursor-pointer transition-colors"
+              >
+                Cerrar
+              </button>
+            </div>
           </div>
         </div>
       )}
