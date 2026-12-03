@@ -326,6 +326,7 @@ model AvanceInstrumentacion {
   conexionTablero String?  @default("0") @map("conexion_tablero")
   pruebas         String?  @default("0")
   nota            String?
+  colaboradores   String?
 
   // Metadatos de auditoría última edición por celda
   celdasAudit     Json?    @map("celdas_audit")
@@ -372,6 +373,7 @@ model AvanceValvula {
   conexionTableroCtrl String?  @default("0") @map("conexion_tablero_ctrl")
   comisionamiento     String?  @default("0")
   notasCtrl           String?  @map("notas_control")
+  colaboradores       String?
 
   // Metadatos de auditoría última edición por celda
   celdasAudit         Json?    @map("celdas_audit")
@@ -410,6 +412,7 @@ model AvanceMotor {
   conexionCcm       String?  @default("0") @map("conexion_ccm")
   motorSoloRun      String?  @default("0") @map("motor_solo_run")
   notas             String?
+  colaboradores     String?
 
   // Metadatos de auditoría última edición por celda
   celdasAudit       Json?    @map("celdas_audit")
@@ -445,6 +448,7 @@ model AvanceTrayectoria {
   etiquetadoTab   String?  @default("0") @map("etiquetado_tab")
   conexionTab     String?  @default("0") @map("conexion_tab")
   notas           String?
+  colaboradores   String?
 
   // Metadatos de auditoría última edición por celda
   celdasAudit     Json?    @map("celdas_audit")
@@ -475,6 +479,7 @@ model AvanceLuminaria {
   conexion           String?  @default("0")
   prueba             String?  @default("0")
   notas              String?
+  colaboradores      String?
 
   // Metadatos de auditoría última edición por celda
   celdasAudit        Json?    @map("celdas_audit")

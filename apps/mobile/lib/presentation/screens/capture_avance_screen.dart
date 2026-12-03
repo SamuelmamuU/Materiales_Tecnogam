@@ -654,15 +654,38 @@ class _CaptureAvanceScreenState extends State<CaptureAvanceScreen> {
                       ],
                     ),
 
-                    if (_projectPersonal.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      const Divider(height: 1, color: Color(0xFFF1EFE8)),
-                      const SizedBox(height: 10),
-                      const Text(
-                        'Colaboradores que realizaron este avance (opcional)',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary),
-                      ),
-                      const SizedBox(height: 6),
+                    const SizedBox(height: 12),
+                    const Divider(height: 1, color: Color(0xFFF1EFE8)),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Colaboradores que trabajaron en este avance',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary),
+                          ),
+                        ),
+                        if (_selectedColaboradores.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE6F1FB),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '${_selectedColaboradores.length} sel.',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF0C447C),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    if (_projectPersonal.isNotEmpty)
                       Wrap(
                         spacing: 6,
                         runSpacing: 6,
@@ -697,8 +720,21 @@ class _CaptureAvanceScreenState extends State<CaptureAvanceScreen> {
                             },
                           );
                         }).toList(),
+                      )
+                    else
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF7F7F5),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFE3E1D9)),
+                        ),
+                        child: const Text(
+                          'Aún no hay personal asignado en la ficha de este proyecto. El administrador puede agregarlo en "Editar Ficha" para seleccionarlo aquí.',
+                          style: TextStyle(fontSize: 11, color: textSecondary),
+                        ),
                       ),
-                    ],
                   ],
                 ),
               ),

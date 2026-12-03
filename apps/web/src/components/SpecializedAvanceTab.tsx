@@ -40,7 +40,7 @@ interface ColumnDef {
   key: string;
   label: string;
   isOrange: boolean;
-  type: 'check' | 'number' | 'text' | 'options';
+  type: 'check' | 'number' | 'text' | 'options' | 'collaborators';
   options?: string[];
   subgroup?: string;
   required?: boolean;
@@ -79,6 +79,7 @@ const MODULO_CONFIG: Record<
       { key: 'conexionTablero', label: 'Conexión Tablero', isOrange: true, type: 'check' },
       { key: 'pruebas', label: 'Pruebas', isOrange: true, type: 'check' },
       { key: 'nota', label: 'Nota', isOrange: true, type: 'text' },
+      { key: 'colaboradores', label: 'Colaboradores', isOrange: true, type: 'collaborators' },
     ],
   },
   valvulas: {
@@ -209,6 +210,12 @@ const MODULO_CONFIG: Record<
         type: 'text',
         subgroup: 'Control',
       },
+      {
+        key: 'colaboradores',
+        label: 'Colaboradores',
+        isOrange: true,
+        type: 'collaborators',
+      },
     ],
   },
   motor: {
@@ -234,6 +241,7 @@ const MODULO_CONFIG: Record<
       { key: 'conexionCcm', label: 'Conexión CCM', isOrange: true, type: 'check' },
       { key: 'motorSoloRun', label: 'Solo-Run', isOrange: true, type: 'check' },
       { key: 'notas', label: 'Notas', isOrange: true, type: 'text' },
+      { key: 'colaboradores', label: 'Colaboradores', isOrange: true, type: 'collaborators' },
     ],
   },
   trayectorias: {
@@ -257,6 +265,7 @@ const MODULO_CONFIG: Record<
       { key: 'etiquetadoTab', label: 'Etiquetado Tab', isOrange: true, type: 'check' },
       { key: 'conexionTab', label: 'Conexión Tab', isOrange: true, type: 'check' },
       { key: 'notas', label: 'Notas', isOrange: true, type: 'text' },
+      { key: 'colaboradores', label: 'Colaboradores', isOrange: true, type: 'collaborators' },
     ],
   },
   luminarias: {
@@ -293,6 +302,7 @@ const MODULO_CONFIG: Record<
       { key: 'conexion', label: 'Conexión', isOrange: true, type: 'check' },
       { key: 'prueba', label: 'Prueba', isOrange: true, type: 'check' },
       { key: 'notas', label: 'Notas', isOrange: true, type: 'text' },
+      { key: 'colaboradores', label: 'Colaboradores', isOrange: true, type: 'collaborators' },
     ],
   },
 };
@@ -305,8 +315,27 @@ interface Props {
   isCulminated: boolean;
   apiUrl: string;
   token: string;
+  personalObra?: Array<{ nombre: string; rol: 'colaborador' | 'supervisor' }>;
   onDataChanged?: () => void;
 }
+
+const parseColaboradores = (raw: string | undefined | null): string[] =>
+  (raw || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+const toggleColaboradorInList = (
+  raw: string | undefined | null,
+  name: string,
+): string => {
+  const current = parseColaboradores(raw);
+  const exists = current.some((n) => n.toLowerCase() === name.toLowerCase());
+  const next = exists
+    ? current.filter((n) => n.toLowerCase() !== name.toLowerCase())
+    : [...current, name];
+  return next.join(', ');
+};
 
 export const SpecializedAvanceTab: React.FC<Props> = ({
   projectId,
@@ -316,6 +345,7 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
   isCulminated,
   apiUrl,
   token,
+  personalObra = [],
   onDataChanged,
 }) => {
   const [rows, setRows] = useState<any[]>([]);
@@ -403,6 +433,81 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
       return editedRows[row.id][colKey];
     }
     return row[colKey];
+  };
+
+  const renderCollaboratorsPicker = (
+    rawVal: string | undefined | null,
+    onChange: (nextVal: string) => void,
+    compact = false,
+  ) => {
+    const selected = parseColaboradores(rawVal);
+    const knownLower = new Set(personalObra.map((p) => p.nombre.toLowerCase()));
+    const extraSelected = selected.filter((n) => !knownLower.has(n.toLowerCase()));
+
+    if (personalObra.length > 0 || extraSelected.length > 0) {
+      return (
+        <div
+          className={
+            compact ? 'min-w-[230px] flex flex-wrap gap-1' : 'flex flex-wrap gap-1.5'
+          }
+        >
+          {personalObra.map((person, idx) => {
+            const isSelected = selected.some(
+              (n) => n.toLowerCase() === person.nombre.toLowerCase(),
+            );
+            return (
+              <button
+                key={`${person.nombre}-${idx}`}
+                type="button"
+                onClick={() => onChange(toggleColaboradorInList(rawVal, person.nombre))}
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
+                  isSelected
+                    ? 'bg-[#0C447C] text-white border-[#0C447C]'
+                    : 'bg-white text-[#5F5E5A] border-[#C9C7BD] hover:border-[#1C1C1A]'
+                }`}
+              >
+                {isSelected ? '✓ ' : ''}
+                {person.nombre}
+                {!compact && (
+                  <span className="opacity-75 text-[10px] ml-1">
+                    ({person.rol === 'supervisor' ? 'Sup.' : 'Colab.'})
+                  </span>
+                )}
+              </button>
+            );
+          })}
+          {extraSelected.map((extraName, idx) => (
+            <button
+              key={`extra-${extraName}-${idx}`}
+              type="button"
+              onClick={() => onChange(toggleColaboradorInList(rawVal, extraName))}
+              className="px-2 py-0.5 rounded-full text-[11px] font-semibold border transition-all cursor-pointer bg-[#0C447C] text-white border-[#0C447C]"
+            >
+              ✓ {extraName}
+            </button>
+          ))}
+        </div>
+      );
+    }
+
+    return (
+      <div className={compact ? 'min-w-[220px] space-y-1' : 'space-y-1.5'}>
+        <input
+          type="text"
+          value={rawVal ?? ''}
+          onChange={(e) => onChange(e.target.value)}
+          className={
+            compact
+              ? 'h-7 w-full px-2 bg-white border border-[#C9C7BD] rounded text-xs font-medium'
+              : 'w-full h-8 px-2.5 bg-white border border-[#C9C7BD] rounded-lg font-medium text-xs focus:outline-hidden focus:border-[#1C1C1A]'
+          }
+          placeholder="Nombres separados por coma..."
+        />
+        <p className="text-[10px] text-[#5F5E5A]">
+          Agrega personal en Editar Ficha para seleccionarlo rápido.
+        </p>
+      </div>
+    );
   };
 
   // Guardar cambios de avance
@@ -1168,6 +1273,12 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
                                   className="h-7 w-20 px-1.5 bg-white border border-[#C9C7BD] rounded text-xs font-medium"
                                   placeholder="0.0"
                                 />
+                              ) : col.type === 'collaborators' ? (
+                                renderCollaboratorsPicker(
+                                  val,
+                                  (nextVal) => handleCellChange(row.id, col.key, nextVal),
+                                  true,
+                                )
                               ) : (
                                 <input
                                   type="text"
@@ -1207,6 +1318,24 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
                                 >
                                   {val ?? col.options?.[0] ?? 'Pendiente'}
                                 </span>
+                              ) : col.type === 'collaborators' ? (
+                                (() => {
+                                  const names = parseColaboradores(val);
+                                  return names.length > 0 ? (
+                                    <div className="flex flex-wrap gap-1 max-w-[240px]">
+                                      {names.map((name, nIdx) => (
+                                        <span
+                                          key={`${name}-${nIdx}`}
+                                          className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E6F1FB] text-[#0C447C]"
+                                        >
+                                          {name}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  ) : (
+                                    <span className="text-[#888780]">-</span>
+                                  );
+                                })()
                               ) : (
                                 <span
                                   className={`${
@@ -1650,7 +1779,11 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
                       return (
                         <div
                           key={col.key}
-                          className={col.key === 'notas' ? 'sm:col-span-2 md:col-span-3' : ''}
+                          className={
+                            col.key === 'notas' || col.type === 'collaborators'
+                              ? 'sm:col-span-2 md:col-span-3'
+                              : ''
+                          }
                         >
                           <label className="block text-[11px] font-semibold text-[#1C1C1A] mb-1">
                             {col.label}
@@ -1707,6 +1840,13 @@ export const SpecializedAvanceTab: React.FC<Props> = ({
                               className="w-full h-8 px-2.5 bg-white border border-[#C9C7BD] rounded-lg font-medium text-xs focus:outline-hidden focus:border-[#1C1C1A]"
                               placeholder="0.0"
                             />
+                          ) : col.type === 'collaborators' ? (
+                            renderCollaboratorsPicker(
+                              val,
+                              (nextVal) =>
+                                setEditForm({ ...editForm, [col.key]: nextVal }),
+                              false,
+                            )
                           ) : (
                             <input
                               type="text"

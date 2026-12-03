@@ -343,6 +343,7 @@ describe('AvancesEspecializadosService', () => {
         'etiquetadoTab',
         'conexionTab',
         'notas',
+        'colaboradores',
       ]);
       expect(ORANGE_COLUMNS.luminarias).toEqual([
         'soporteria',
@@ -352,6 +353,7 @@ describe('AvancesEspecializadosService', () => {
         'conexion',
         'prueba',
         'notas',
+        'colaboradores',
       ]);
     });
 
@@ -441,6 +443,28 @@ describe('AvancesEspecializadosService', () => {
           { id: 'sup-1', rol: Rol.supervisor },
         ),
       ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('debe incluir colaboradores en ORANGE_COLUMNS y permitir al supervisor reportar colaboradores en todos los módulos especializados', async () => {
+      for (const mod of [
+        'instrumentacion',
+        'valvulas',
+        'motor',
+        'trayectorias',
+        'luminarias',
+      ]) {
+        expect(ORANGE_COLUMNS[mod]).toContain('colaboradores');
+      }
+
+      const instRes = await service.updateRow(
+        'proj-1',
+        'instrumentacion',
+        'row-1',
+        { colaboradores: 'Juan Pérez, Ana López' },
+        { id: 'sup-1', rol: Rol.supervisor },
+      );
+      expect(prisma.avanceInstrumentacion!.update).toHaveBeenCalled();
+      expect(instRes.colaboradores).toBe('Juan Pérez, Ana López');
     });
   });
 });

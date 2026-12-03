@@ -21,6 +21,7 @@ export const ORANGE_COLUMNS: Record<string, string[]> = {
     'conexionTablero',
     'pruebas',
     'nota',
+    'colaboradores',
   ],
   valvulas: [
     'cableadoNeum',
@@ -39,6 +40,7 @@ export const ORANGE_COLUMNS: Record<string, string[]> = {
     'conexionTableroCtrl',
     'comisionamiento',
     'notasCtrl',
+    'colaboradores',
   ],
   motor: [
     'cableado',
@@ -50,6 +52,7 @@ export const ORANGE_COLUMNS: Record<string, string[]> = {
     'conexionCcm',
     'motorSoloRun',
     'notas',
+    'colaboradores',
   ],
   trayectorias: [
     'soporteria',
@@ -63,6 +66,7 @@ export const ORANGE_COLUMNS: Record<string, string[]> = {
     'etiquetadoTab',
     'conexionTab',
     'notas',
+    'colaboradores',
   ],
   luminarias: [
     'soporteria',
@@ -72,6 +76,7 @@ export const ORANGE_COLUMNS: Record<string, string[]> = {
     'conexion',
     'prueba',
     'notas',
+    'colaboradores',
   ],
 };
 
@@ -1167,7 +1172,7 @@ export class AvancesEspecializadosService {
   ) {
     // Encabezado Fila 1: Grupos
     const adminColCount = 6;
-    const supervisorColCount = 8;
+    const supervisorColCount = 9;
 
     // Fila 1: Super Headers
     ws.mergeCells(1, 1, 1, adminColCount);
@@ -1213,6 +1218,7 @@ export class AvancesEspecializadosService {
       },
       { key: 'pruebas', label: 'PRUEBAs', isOrange: true },
       { key: 'nota', label: 'Nota', isOrange: true },
+      { key: 'colaboradores', label: 'Colaboradores', isOrange: true },
     ];
 
     let cIdx = 1;
@@ -1270,7 +1276,7 @@ export class AvancesEspecializadosService {
       'DATOS QUE DEBE CONTENER LA TABLA QUE VA A SUBIR EL ADMINISTRADOR';
     this.applyHeaderStyle(superAdmin, '1C1C1A', 'FFFFFF');
 
-    const totalSupCols = isAdmin ? 16 * 2 : 16;
+    const totalSupCols = isAdmin ? 17 * 2 : 17;
     ws.mergeCells(1, 9, 1, 8 + totalSupCols);
     const superSup = ws.getCell(1, 9);
     superSup.value = 'INFORMACIÓN QUE VA A LLENAR EL SUPERVISOR EN PLANTA';
@@ -1335,6 +1341,7 @@ export class AvancesEspecializadosService {
       },
       { key: 'comisionamiento', label: 'COMISIONAMIENTO', isOrange: true },
       { key: 'notasCtrl', label: 'NOTAS (Ctrl)', isOrange: true },
+      { key: 'colaboradores', label: 'Colaboradores', isOrange: true },
     ];
 
     let cIdx = 1;
@@ -1390,7 +1397,7 @@ export class AvancesEspecializadosService {
       'DATOS QUE DEBE CONTENER LA TABLA QUE VA A SUBIR EL ADMINISTRADOR';
     this.applyHeaderStyle(superAdmin, '1C1C1A', 'FFFFFF');
 
-    const totalSupCols = isAdmin ? 9 * 2 : 9;
+    const totalSupCols = isAdmin ? 10 * 2 : 10;
     ws.mergeCells(1, 10, 1, 9 + totalSupCols);
     const superSup = ws.getCell(1, 10);
     superSup.value = 'Información que debe ir llenando el supervisor en planta';
@@ -1431,6 +1438,7 @@ export class AvancesEspecializadosService {
       },
       { key: 'motorSoloRun', label: 'MOTOR SOLO-RUN', isOrange: true },
       { key: 'notas', label: 'NOTAS', isOrange: true },
+      { key: 'colaboradores', label: 'Colaboradores', isOrange: true },
     ];
 
     let cIdx = 1;
@@ -1563,6 +1571,7 @@ export class AvancesEspecializadosService {
       { key: 'etiquetadoTab', label: 'Etiquetado Tab', isOrange: true },
       { key: 'conexionTab', label: 'Conexión Tab', isOrange: true },
       { key: 'notas', label: 'Notas', isOrange: true },
+      { key: 'colaboradores', label: 'Colaboradores', isOrange: true },
     ];
 
     this.renderCorporateExcelSheet(
@@ -1599,6 +1608,7 @@ export class AvancesEspecializadosService {
       { key: 'conexion', label: 'Conexión', isOrange: true },
       { key: 'prueba', label: 'Prueba', isOrange: true },
       { key: 'notas', label: 'Notas', isOrange: true },
+      { key: 'colaboradores', label: 'Colaboradores', isOrange: true },
     ];
 
     this.renderCorporateExcelSheet(

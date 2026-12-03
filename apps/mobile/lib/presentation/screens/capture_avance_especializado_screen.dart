@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../data/repositories/project_service.dart';
 import '../../data/repositories/specialized_avance_service.dart';
 import '../../data/sources/api_config.dart';
 import '../widgets/project_header_banner.dart';
@@ -73,6 +74,7 @@ class _CaptureAvanceEspecializadoScreenState
     extends State<CaptureAvanceEspecializadoScreen> {
   String _selectedModulo = 'instrumentacion';
   List<Map<String, dynamic>> _rows = [];
+  List<Map<String, String>> _projectPersonal = [];
   bool _loading = true;
   String? _errorMessage;
   String _searchQuery = '';
@@ -94,13 +96,54 @@ class _CaptureAvanceEspecializadoScreenState
     super.dispose();
   }
 
+  List<String> _parseColaboradores(dynamic raw) {
+    if (raw == null) return [];
+    final text = raw.toString().trim();
+    if (text.isEmpty || text == 'null') return [];
+    return text
+        .split(',')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+
   Future<void> _initData() async {
     final pid = widget.projectId ?? await ApiConfig.instance.getActiveProjectId();
     if (!mounted) return;
     setState(() {
       _activeProjectId = pid ?? ApiConfig.defaultProjectId;
     });
-    await _loadRows();
+    await Future.wait([
+      _loadRows(),
+      _loadProjectPersonal(),
+    ]);
+  }
+
+  Future<void> _loadProjectPersonal() async {
+    try {
+      final dashboard =
+          await ProjectService.instance.getProjectDashboard(_activeProjectId);
+      final parsed = <Map<String, String>>[];
+      if (dashboard != null &&
+          dashboard['proyecto'] is Map &&
+          dashboard['proyecto']['personalObra'] is List) {
+        for (final item in (dashboard['proyecto']['personalObra'] as List)) {
+          if (item is Map) {
+            final nombre = (item['nombre'] ?? '').toString().trim();
+            final rol = (item['rol'] ?? 'colaborador').toString().trim();
+            if (nombre.isNotEmpty) {
+              parsed.add({'nombre': nombre, 'rol': rol});
+            }
+          }
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _projectPersonal = parsed;
+      });
+    } catch (_) {
+      // Mantiene lista actual o vacía si no hay caché offline disponible
+    }
   }
 
   Future<void> _loadRows() async {
@@ -367,8 +410,10 @@ class _CaptureAvanceEspecializadoScreenState
               onProjectChanged: (p) {
                 setState(() {
                   _activeProjectId = p.id;
+                  _projectPersonal = [];
                 });
                 _loadRows();
+                _loadProjectPersonal();
               },
             ),
           ),
@@ -739,7 +784,7 @@ class _CaptureAvanceEspecializadoScreenState
         ? columns.map((c) => c.subgroup ?? 'General').toSet().toList()
         : <String>[];
 
-    // Vista previa de campos extra capturados (metros / notas)
+    // Vista previa de campos extra capturados (metros / notas) y colaboradores
     final capturedExtras = <String>[];
     for (final ef in extraFields) {
       final raw = row[ef.key];
@@ -748,6 +793,7 @@ class _CaptureAvanceEspecializadoScreenState
         capturedExtras.add('${ef.label}: $raw$unit');
       }
     }
+    final rowColaboradores = _parseColaboradores(row['colaboradores']);
 
     return Card(
       elevation: 0,
@@ -895,51 +941,83 @@ class _CaptureAvanceEspecializadoScreenState
             else
               _buildColumnControlsList(rowId, row, columns),
 
-            // Campos extra capturados + botón de Captura Detallada (Metros / Notas)
-            if (extraFields.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              if (capturedExtras.isNotEmpty) ...[
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: capturedExtras.map((text) {
-                    return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF7F7F5),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE3E1D9)),
-                      ),
-                      child: Text(
-                        text,
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF1C1C1A)),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    );
-                  }).toList(),
+            // Colaboradores asignados + Campos extra capturados + botón de Captura Detallada
+            const SizedBox(height: 10),
+            if (rowColaboradores.isNotEmpty) ...[
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: rowColaboradores.map((name) {
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE6F1FB),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFB5D4F1)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.person_outline, size: 12, color: Color(0xFF0C447C)),
+                        const SizedBox(width: 4),
+                        Text(
+                          name,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF0C447C),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (capturedExtras.isNotEmpty) ...[
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: capturedExtras.map((text) {
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF7F7F5),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFFE3E1D9)),
+                    ),
+                    child: Text(
+                      text,
+                      style: const TextStyle(fontSize: 11, color: Color(0xFF1C1C1A)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 8),
+            ],
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => _openRowDetailsSheet(row, columns, extraFields, activeMeta),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF1C1C1A),
+                  side: const BorderSide(color: Color(0xFFDAD7CC)),
+                  backgroundColor: const Color(0xFFFBFBFA),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
-                const SizedBox(height: 8),
-              ],
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () => _openRowDetailsSheet(row, columns, extraFields, activeMeta),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF1C1C1A),
-                    side: const BorderSide(color: Color(0xFFDAD7CC)),
-                    backgroundColor: const Color(0xFFFBFBFA),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  icon: const Icon(Icons.edit_note, size: 18, color: Color(0xFFC55A11)),
-                  label: const Text(
-                    'Capturar Metros, Notas y Detalle',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
+                icon: const Icon(Icons.group_add_outlined, size: 18, color: Color(0xFFC55A11)),
+                label: Text(
+                  extraFields.isNotEmpty
+                      ? 'Capturar Metros, Notas y Colaboradores'
+                      : 'Asignar Colaboradores',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ),
-            ],
+            ),
           ],
         ),
       ),
@@ -1142,7 +1220,22 @@ class _CaptureAvanceEspecializadoScreenState
       );
     }
 
-    // Copia editable local de estado para guardar junto con metros/notas si el usuario desea
+    final initialColaboradores = _parseColaboradores(row['colaboradores']);
+    final Set<String> selectedColaboradores = initialColaboradores.toSet();
+    final knownLower =
+        _projectPersonal.map((p) => (p['nombre'] ?? '').toLowerCase()).toSet();
+    final extraSavedNames = initialColaboradores
+        .where((n) => !knownLower.contains(n.toLowerCase()))
+        .toList();
+    final rosterEntries = <Map<String, String>>[
+      ..._projectPersonal,
+      ...extraSavedNames.map((name) => {'nombre': name, 'rol': ''}),
+    ];
+    final hasChipRoster = rosterEntries.isNotEmpty;
+    final customColabController =
+        TextEditingController(text: initialColaboradores.join(', '));
+
+    // Copia editable local de estado para guardar junto con metros/notas y colaboradores
     final Map<String, dynamic> draftUpdates = {};
     bool saving = false;
 
@@ -1202,41 +1295,153 @@ class _CaptureAvanceEspecializadoScreenState
                       ],
                     ),
                     const Divider(height: 20),
-                    const Text(
-                      'MEDICIONES Y NOTAS EN PLANTA',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.5,
-                        color: Color(0xFFC55A11),
+                    if (extraFields.isNotEmpty) ...[
+                      const Text(
+                        'MEDICIONES Y NOTAS EN PLANTA',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.5,
+                          color: Color(0xFFC55A11),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    ...extraFields.map((ef) {
-                      final isNum = ef.type == SpecializedFieldType.number ||
-                          ef.unitHint != null;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: TextField(
-                          controller: controllers[ef.key],
-                          keyboardType: isNum
-                              ? const TextInputType.numberWithOptions(decimal: true)
-                              : TextInputType.multiline,
-                          maxLines: isNum ? 1 : 3,
-                          decoration: InputDecoration(
-                            labelText: ef.unitHint != null
-                                ? '${ef.label} (${ef.unitHint})'
-                                : ef.label,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
+                      const SizedBox(height: 10),
+                      ...extraFields.map((ef) {
+                        final isNum = ef.type == SpecializedFieldType.number ||
+                            ef.unitHint != null;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: TextField(
+                            controller: controllers[ef.key],
+                            keyboardType: isNum
+                                ? const TextInputType.numberWithOptions(decimal: true)
+                                : TextInputType.multiline,
+                            maxLines: isNum ? 1 : 3,
+                            decoration: InputDecoration(
+                              labelText: ef.unitHint != null
+                                  ? '${ef.label} (${ef.unitHint})'
+                                  : ef.label,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              filled: true,
+                              fillColor: const Color(0xFFFBFBFA),
                             ),
-                            filled: true,
-                            fillColor: const Color(0xFFFBFBFA),
+                          ),
+                        );
+                      }),
+                      const SizedBox(height: 4),
+                    ],
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'COLABORADORES QUE TRABAJARON EN ESTE AVANCE',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.4,
+                              color: Color(0xFF0C447C),
+                            ),
                           ),
                         ),
-                      );
-                    }),
-                    const SizedBox(height: 6),
+                        if (hasChipRoster && selectedColaboradores.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE6F1FB),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '${selectedColaboradores.length} sel.',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF0C447C),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (hasChipRoster)
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: rosterEntries.map((person) {
+                          final nombre = person['nombre'] ?? '';
+                          final rawRol = person['rol'] ?? '';
+                          final labelText = rawRol.isEmpty
+                              ? nombre
+                              : '$nombre (${rawRol == 'supervisor' ? 'Sup.' : 'Colab.'})';
+                          final selected = selectedColaboradores.any(
+                            (n) => n.toLowerCase() == nombre.toLowerCase(),
+                          );
+                          return FilterChip(
+                            selected: selected,
+                            label: Text(
+                              labelText,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: selected
+                                    ? const Color(0xFF0C447C)
+                                    : const Color(0xFF5F5E5A),
+                              ),
+                            ),
+                            selectedColor: const Color(0xFFE6F1FB),
+                            checkmarkColor: const Color(0xFF0C447C),
+                            backgroundColor: const Color(0xFFF7F7F5),
+                            side: BorderSide(
+                              color: selected
+                                  ? const Color(0xFF0C447C)
+                                  : const Color(0xFFE3E1D9),
+                            ),
+                            onSelected: (isSelected) {
+                              setModalState(() {
+                                selectedColaboradores.removeWhere(
+                                  (n) => n.toLowerCase() == nombre.toLowerCase(),
+                                );
+                                if (isSelected) {
+                                  selectedColaboradores.add(nombre);
+                                }
+                              });
+                            },
+                          );
+                        }).toList(),
+                      )
+                    else ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF7F7F5),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFE3E1D9)),
+                        ),
+                        child: const Text(
+                          'Aún no hay personal asignado en la ficha de este proyecto. El administrador puede agregarlo en "Editar Ficha" para seleccionarlo con un toque.',
+                          style: TextStyle(fontSize: 11, color: Color(0xFF5F5E5A)),
+                        ),
+                      ),
+                      TextField(
+                        controller: customColabController,
+                        decoration: InputDecoration(
+                          labelText: 'Colaboradores (separados por coma)',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          filled: true,
+                          fillColor: const Color(0xFFFBFBFA),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
                     ElevatedButton.icon(
                       onPressed: saving
                           ? null
@@ -1250,6 +1455,13 @@ class _CaptureAvanceEspecializadoScreenState
                                   draftUpdates[ef.key] = txt;
                                 }
                               }
+                              draftUpdates['colaboradores'] = hasChipRoster
+                                  ? selectedColaboradores.join(', ')
+                                  : customColabController.text
+                                      .split(',')
+                                      .map((s) => s.trim())
+                                      .where((s) => s.isNotEmpty)
+                                      .join(', ');
                               await _saveBatchFieldsForRow(rowId, draftUpdates);
                               if (modalCtx.mounted) Navigator.of(modalCtx).pop();
                             },
@@ -1271,7 +1483,9 @@ class _CaptureAvanceEspecializadoScreenState
                               ),
                             )
                           : const Icon(Icons.save),
-                      label: Text(saving ? 'Guardando...' : 'Guardar Mediciones y Notas'),
+                      label: Text(
+                        saving ? 'Guardando...' : 'Guardar Avance y Colaboradores',
+                      ),
                     ),
                   ],
                 ),
@@ -1282,6 +1496,7 @@ class _CaptureAvanceEspecializadoScreenState
       },
     );
 
+    customColabController.dispose();
     for (final c in controllers.values) {
       c.dispose();
     }

@@ -4558,6 +4558,7 @@ function Dashboard() {
                         isCulminated={isCulminated}
                         apiUrl={API_URL}
                         token={localStorage.getItem('accessToken') || ''}
+                        personalObra={dashboardData?.proyecto?.personalObra || []}
                         onDataChanged={() => {
                           if (selectedProjectId) {
                             fetchDashboardData(selectedProjectId);
@@ -5544,44 +5545,56 @@ function Dashboard() {
                 </div>
               </div>
 
-              {/* Colaboradores que ejecutaron el avance */}
-              {Array.isArray(dashboardData?.proyecto?.personalObra) &&
-                dashboardData.proyecto.personalObra.length > 0 && (
-                  <div className="p-3 bg-[#F7F7F5] border border-[#E3E1D9] rounded-xl space-y-2">
-                    <label className="block text-xs font-bold text-[#1C1C1A]">
-                      Colaboradores que realizaron este avance (opcional)
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {dashboardData.proyecto.personalObra.map((person, idx) => {
-                        const isSelected = selectedAvanceColaboradores.includes(person.nombre);
-                        return (
-                          <button
-                            key={`${person.nombre}-${idx}`}
-                            type="button"
-                            onClick={() => {
-                              setSelectedAvanceColaboradores((prev) =>
-                                prev.includes(person.nombre)
-                                  ? prev.filter((n) => n !== person.nombre)
-                                  : [...prev, person.nombre],
-                              );
-                            }}
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
-                              isSelected
-                                ? 'bg-[#0C447C] text-white border-[#0C447C] shadow-2xs'
-                                : 'bg-white text-[#5F5E5A] border-[#C9C7BD] hover:border-[#1C1C1A]'
-                            }`}
-                          >
-                            {isSelected ? '✓ ' : ''}
-                            {person.nombre}{' '}
-                            <span className="opacity-75 text-[10px]">
-                              ({person.rol === 'supervisor' ? 'Sup.' : 'Colab.'})
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
+              {/* Colaboradores que trabajaron en este avance */}
+              <div className="p-3.5 bg-[#F7F7F5] border border-[#E3E1D9] rounded-xl space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-bold text-[#1C1C1A]">
+                    Colaboradores que trabajaron en este avance
+                  </label>
+                  {selectedAvanceColaboradores.length > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#E6F1FB] text-[#0C447C] text-[10px] font-bold">
+                      {selectedAvanceColaboradores.length} seleccionado
+                      {selectedAvanceColaboradores.length === 1 ? '' : 's'}
+                    </span>
+                  )}
+                </div>
+                {Array.isArray(dashboardData?.proyecto?.personalObra) &&
+                dashboardData.proyecto.personalObra.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {dashboardData.proyecto.personalObra.map((person, idx) => {
+                      const isSelected = selectedAvanceColaboradores.includes(person.nombre);
+                      return (
+                        <button
+                          key={`${person.nombre}-${idx}`}
+                          type="button"
+                          onClick={() => {
+                            setSelectedAvanceColaboradores((prev) =>
+                              prev.includes(person.nombre)
+                                ? prev.filter((n) => n !== person.nombre)
+                                : [...prev, person.nombre],
+                            );
+                          }}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#0C447C] text-white border-[#0C447C] shadow-2xs'
+                              : 'bg-white text-[#5F5E5A] border-[#C9C7BD] hover:border-[#1C1C1A]'
+                          }`}
+                        >
+                          {isSelected ? '✓ ' : ''}
+                          {person.nombre}{' '}
+                          <span className="opacity-75 text-[10px]">
+                            ({person.rol === 'supervisor' ? 'Sup.' : 'Colab.'})
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
+                ) : (
+                  <p className="text-[11px] text-[#5F5E5A]">
+                    Aún no hay personal asignado en la ficha de este proyecto. El administrador puede agregar colaboradores y supervisores en <strong>Editar Ficha</strong> para seleccionarlos aquí.
+                  </p>
                 )}
+              </div>
 
               {/* Secciones de Carga */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-3 border-t border-[#E3E1D9]">
